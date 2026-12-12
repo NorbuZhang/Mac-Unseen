@@ -3,7 +3,8 @@
 [简体中文](README.zh-CN.md) · [Download](https://github.com/NorbuZhang/Mac-Unseen/releases) 
 
 See what your Mac is doing—from CPU and memory usage to battery details, temperatures, and sensors macOS usually keeps out of sight. Built with SwiftUI for Apple Silicon Macs.
-**<img width="2696" height="1644" alt="image" src="https://github.com/user-attachments/assets/92d6b890-08a0-49c9-a729-a0f7b77b8917" />
+<img width="2784" height="1744" alt="image" src="https://github.com/user-attachments/assets/3a8576d3-ebe8-4f8d-be78-18dd95f27344" />
+
 
 ## What you can see
 
@@ -17,11 +18,17 @@ Live monitoring pauses when its page is no longer active. Memory-pressure histor
 Some readings use undocumented Apple interfaces, so availability varies by model and macOS version.
 
 <details>
-<summary>More screenshots (earlier versions)</summary>
+<summary>More screenshots </summary>
 
-<img width="1280" alt="Mac Unseen hardware readings" src="https://github.com/user-attachments/assets/e4d9f803-294b-4b4d-b2d0-4f8e0d635e17" />
-<img width="1280" alt="Mac Unseen sensor view" src="https://github.com/user-attachments/assets/03151b3c-0560-43aa-8182-7543397fdc05" />
-<img width="1280" alt="Mac Unseen detail view" src="https://github.com/user-attachments/assets/50b0ebba-1af2-4699-8f63-c112b41bd344" />
+<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/8b7923a3-66bd-47d6-9261-77bd0c9f99ad" />
+
+<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/bbf40656-e2a6-484b-b5f9-8a29e110c613" />
+
+<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/6d325ef1-b473-4f6c-b6e3-2c3a7ba6ca9b" />
+<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/e3cb0d3d-c2f2-4ef5-a59c-a54cabe87b70" />
+<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/9c110b3f-f788-44b4-8125-9535eb42b858" />
+<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/b1cba723-51e4-4b51-bce2-9ae0b863c348" />
+
 
 </details>
 
