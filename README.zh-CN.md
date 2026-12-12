@@ -3,7 +3,8 @@
 [English](README.md) · [下载](https://github.com/NorbuZhang/Mac-Unseen/releases)
 
 看看你的 Mac 正在做什么：从 CPU、内存占用，到电池、温度和系统里不容易找到的传感器数据。Mac Unseen 使用 SwiftUI 开发，适用于 Apple Silicon Mac。
-<img width="2696" height="1642" alt="image" src="https://github.com/user-attachments/assets/72c33e3e-145c-429c-9fb9-9678a3367417" />
+<img width="2784" height="1744" alt="image" src="https://github.com/user-attachments/assets/52b9421b-371e-42b7-902a-9b733b6962c0" />
+
 
 
 ## 能看什么
@@ -20,9 +21,13 @@
 <details>
 <summary>更多截图（较早版本）</summary>
 
-<img width="1280" alt="Mac Unseen 硬件读数" src="https://github.com/user-attachments/assets/28342cf7-7bf2-4a2b-b800-2f43dcdb9155" />
-<img width="1280" alt="Mac Unseen 传感器页面" src="https://github.com/user-attachments/assets/48321922-7116-4edb-9f5b-87750bb9c8ed" />
-<img width="1280" alt="Mac Unseen 详细信息" src="https://github.com/user-attachments/assets/578fc39b-e4f2-4418-a3f2-abcb43409c82" />
+<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/6c14fd5f-fcd1-4e17-8862-ef748c5ba15f" />
+<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/5f2f093b-2eda-4b79-9f27-fcf9512f880c" />
+<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/26852b77-a5c2-468b-b6e8-7dc582c6b72c" />
+<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/7270db54-abf7-492b-87ab-da4538285262" />
+<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/a6a7c94e-5295-4e2e-a5d2-0a57dd82ab4f" />
+<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/b6a25026-820a-4ab1-b801-2bb02275ad4d" />
+
 
 </details>
 
