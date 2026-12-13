@@ -2,24 +2,25 @@
 
 [English](README.md) · [下载](https://github.com/NorbuZhang/Mac-Unseen/releases)
 
-看看你的 Mac 正在做什么：从 CPU、内存占用，到电池、温度和系统里不容易找到的传感器数据。Mac Unseen 使用 SwiftUI 开发，适用于 Apple Silicon Mac。
+看看你的 Mac 正在做什么：从 CPU 和内存占用到电池、温度和系统里不容易找到的传感器数据。Mac Unseen 使用 SwiftUI 开发，适用于 Apple Silicon Mac。
 <img width="2784" height="1744" alt="image" src="https://github.com/user-attachments/assets/52b9421b-371e-42b7-902a-9b733b6962c0" />
 
 
 
 ## 能看什么
 
-- **性能与进程**：CPU、GPU、内存压力、磁盘读写和网络吞吐量。进程可单独查看或按软件归并，支持搜索和点击表头排序。
+- **性能与进程**：查看内存压力、磁盘读写和网络吞吐量。按软件或进程比较 CPU 和 GPU 占用、内存变化、磁盘读写速率及 Swap 换入量，支持搜索和点击表头排序。
 - **电池与供电**：系统健康度、满充容量、Qmax、循环次数、电芯数据、充电功率，以及可读取的 MagSafe 固件。健康度和容量比例分开显示。
-- **硬件与系统**：温度、风扇、存储健康、Wi-Fi、端口和外设。硬件规格与实时读数放在一起，软件和系统报告支持筛选。
+- **硬件与系统**：温度、风扇转速、存储健康、Wi-Fi、端口和外设。USB-C 端口空闲时显示接口规格，接线后优先显示线缆标称速率，读不到时显示当前链路。硬件规格与实时读数放在一起，软件和系统报告支持筛选。
 - **交互传感器**：运动、震动、屏幕开合角度、环境光和触控板触点。也藏了几个小功能，比如用屏幕开合来演奏的手风琴。
 
-离开对应页面后，实时监控会暂停；内存压力保留本次运行的历史。默认使用标准设计，也可以通过工具栏的调色板切换到强调色设计。
+点击工具栏齿轮，可为 **19 条曲线**分别开启后台采样，或统一设置采样间隔和保留时长。切页或隐藏窗口后，默认每 5 秒记录一次 CPU 和 GPU 占用及已用内存。历史数据只保存在内存中，退出应用后清空。每页可单独调整卡片顺序。默认使用标准设计，也可以通过工具栏的调色板切换到强调色设计。
 
 部分读数依赖 Apple 未公开的接口，是否可用取决于机型和 macOS 版本。
 
+
 <details>
-<summary>更多截图（较早版本）</summary>
+<summary>更多截图</summary>
 
 <img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/6c14fd5f-fcd1-4e17-8862-ef748c5ba15f" />
 <img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/5f2f093b-2eda-4b79-9f27-fcf9512f880c" />
