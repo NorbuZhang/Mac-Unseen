@@ -5,17 +5,17 @@
 See what your Mac is doing—from CPU and memory usage to battery details, temperatures, and sensors macOS usually keeps out of sight. Built with SwiftUI for Apple Silicon Macs.
 <img width="2784" height="1744" alt="image" src="https://github.com/user-attachments/assets/3a8576d3-ebe8-4f8d-be78-18dd95f27344" />
 
-
 ## What you can see
 
-- **Performance:** CPU and GPU activity, memory pressure, disk I/O, and network throughput. View processes individually or grouped by app, with search and sortable columns.
+- **Performance:** Check memory pressure, disk I/O, and network throughput. Search and sort apps or processes by CPU and GPU usage, memory changes, disk transfer rates, and swap-ins.
 - **Battery and power:** macOS battery health, full-charge capacity, Qmax, cycle count, cell readings, charging power, and available MagSafe firmware details. Health and capacity ratios are shown separately.
-- **Hardware:** temperatures, fan speeds, storage health, Wi-Fi, ports, and connected devices. Specifications sit alongside live readings; software and system reports are searchable.
+- **Hardware:** temperatures, fan speeds, storage health, Wi-Fi, ports, and connected devices. USB-C ports show their capabilities when idle. Connect a cable to see its rated speed or, if unavailable, the current link. Specifications sit alongside live readings. Software and system reports are searchable.
 - **Sensors:** motion, vibration, lid angle, ambient light, and trackpad contacts. There are a few extras to discover, including a lid-powered accordion.
 
-Live monitoring pauses when its page is no longer active. Memory-pressure history is kept for the current app session. Standard Design is the default; switch to Accent Design from the toolbar palette.
+Check live readings in the menu bar or rearrange cards on each page. The toolbar gear lets you set sampling intervals and history limits for **19 charts**. By default, CPU, GPU, and memory usage are sampled every 5 seconds in the background. History stays in memory until you quit. Standard Design is the default. Switch to Accent Design from the toolbar palette.
 
 Some readings use undocumented Apple interfaces, so availability varies by model and macOS version.
+
 
 <details>
 <summary>More screenshots </summary>
