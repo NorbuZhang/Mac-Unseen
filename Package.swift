@@ -8,11 +8,18 @@ let package = Package(
         .macOS(.v15)
     ],
     products: [
-        .executable(name: "MacUnseen", targets: ["MacUnseen"])
+        .executable(name: "MacUnseen", targets: ["MacUnseen"]),
+        .executable(name: "fanctld", targets: ["FanService"])
     ],
     targets: [
         .target(name: "SystemMonitorBridge", publicHeadersPath: "include"),
         .target(name: "AccordionDSP", publicHeadersPath: "include"),
+        .target(name: "FanServiceProtocol"),
+        .executableTarget(
+            name: "FanService",
+            dependencies: ["FanServiceProtocol"],
+            linkerSettings: [.linkedFramework("IOKit")]
+        ),
         .target(
             name: "TrackpadBridge",
             publicHeadersPath: "include",
@@ -22,7 +29,7 @@ let package = Package(
         ),
         .executableTarget(
             name: "MacUnseen",
-            dependencies: ["TrackpadBridge", "AccordionDSP", "SystemMonitorBridge"],
+            dependencies: ["TrackpadBridge", "AccordionDSP", "SystemMonitorBridge", "FanServiceProtocol"],
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("CoreLocation"),
@@ -33,7 +40,7 @@ let package = Package(
         ),
         .testTarget(
             name: "MacUnseenTests",
-            dependencies: ["MacUnseen", "AccordionDSP", "SystemMonitorBridge"]
+            dependencies: ["MacUnseen", "AccordionDSP", "SystemMonitorBridge", "FanServiceProtocol"]
         )
     ]
 )

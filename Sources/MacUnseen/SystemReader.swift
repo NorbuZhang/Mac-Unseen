@@ -30,15 +30,15 @@ enum SystemReader {
             if let values = try? URL(fileURLWithPath: "/").resourceValues(
                 forKeys: [
                     .volumeTotalCapacityKey,
-                    .volumeAvailableCapacityForImportantUsageKey,
+                    .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey,
                 ]
             ) {
-                let total = Double(values.volumeTotalCapacity ?? 0)
-                let available = Double(
-                    values.volumeAvailableCapacityForImportantUsage ?? 0
-                )
-                snapshot.diskTotal = total
-                snapshot.diskUsed = max(0, total - available)
+                if let total = values.volumeTotalCapacity, total > 0,
+                   let available = values.volumeAvailableCapacityForImportantUsage
+                       ?? values.volumeAvailableCapacity.map({ Int64($0) }), available >= 0 {
+                    snapshot.diskTotal = Double(total)
+                    snapshot.diskUsed = max(0, Double(total) - Double(available))
+                }
             }
         }
 

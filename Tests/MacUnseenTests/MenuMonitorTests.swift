@@ -1,3 +1,4 @@
+import FanServiceProtocol
 import XCTest
 @testable import MacUnseen
 
@@ -47,8 +48,7 @@ final class MenuMonitorTests: XCTestCase {
         XCTAssertEqual(reading.title(for: .fans, fans: nil), "—")
         let fan = FanStatus(id: 0, name: "L", actualRPM: 0, targetRPM: 0, minRPM: 1700,
                             maxRPM: 6000, forced: false)
-        let status = DaemonStatus(fans: [fan], cpuTemp: nil, gpuTemp: nil, maxTemp: nil,
-                                  controlTemp: nil, config: DaemonConfig(), failsafeActive: false,
+        let status = DaemonStatus(fans: [fan], cpuTemp: nil, config: DaemonConfig(), failsafeActive: false,
                                   canControl: true, version: "test")
         XCTAssertEqual(reading.title(for: .fans, fans: status), "0 RPM")
         reading.performance.gpus = [.init(id: "0", name: "GPU", utilization: 48)]
@@ -63,8 +63,8 @@ final class MenuMonitorTests: XCTestCase {
         let left = FanStatus(id: 0, name: "L", actualRPM: 0, targetRPM: 0, minRPM: 1700, maxRPM: 5800, forced: false)
         let right = FanStatus(id: 1, name: "R", actualRPM: 0, targetRPM: 0, minRPM: 1900, maxRPM: 6400, forced: false)
         let status: @Sendable (DaemonConfig) -> DaemonStatus = {
-            DaemonStatus(fans: [right, left], cpuTemp: nil, gpuTemp: nil, maxTemp: nil, controlTemp: nil,
-                         config: $0, failsafeActive: false, canControl: true, version: "test")
+            DaemonStatus(fans: [right, left], cpuTemp: nil, config: $0, failsafeActive: false,
+                         canControl: true, version: "test")
         }
         let original = DaemonConfig(mode: .curve, targetTemp: 81)
         let control = FanControlSession(readStatus: { status(original) }, writeConfig: status)
@@ -92,8 +92,8 @@ final class MenuMonitorTests: XCTestCase {
         let fan = FanStatus(id: 0, name: "L", actualRPM: 1800, targetRPM: 1800,
                             minRPM: 1800, maxRPM: 6200, forced: false)
         let status: @Sendable (DaemonConfig) -> DaemonStatus = {
-            DaemonStatus(fans: [fan], cpuTemp: 48, gpuTemp: 46, maxTemp: 49, controlTemp: 48,
-                         config: $0, failsafeActive: false, canControl: true, version: "test")
+            DaemonStatus(fans: [fan], cpuTemp: 48, config: $0, failsafeActive: false,
+                         canControl: true, version: "test")
         }
         let control = FanControlSession(readStatus: { status(DaemonConfig()) }, writeConfig: status)
         await control.refresh()

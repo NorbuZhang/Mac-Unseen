@@ -3,6 +3,7 @@ import SwiftUI
 struct AboutView: View {
     var body: some View {
         Page(
+            section: .about,
             title: "关于",
             subtitle: "Mac Unseen " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
         ) {
@@ -12,6 +13,7 @@ struct AboutView: View {
                 ))
                 .foregroundStyle(.secondary)
             }
+            .pageCard("data", "数据边界")
             Card(title: "开源组件", symbol: "chevron.left.forwardslash.chevron.right", tint: .blue) {
                 Text(tr("Apple SPU 读取基于 olvvier/apple-silicon-accelerometer 的逆向研究。"))
                 Text(tr("触控板结构与接口参考 Kyome22/OpenMultitouchSupport。"))
@@ -21,6 +23,7 @@ struct AboutView: View {
                 Text(tr("这些接口未由 Apple 公开，系统更新后可能失效。"))
                     .foregroundStyle(.secondary)
             }
+            .pageCard("credits", "开源组件")
         }
     }
 }

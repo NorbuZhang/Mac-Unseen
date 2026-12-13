@@ -5,6 +5,7 @@ struct TemperatureView: View {
 
     var body: some View {
         Page(
+            section: .temperature,
             title: "温度",
             subtitle: "来自 SMC 与 HID Sensor Hub 的温度传感器"
         ) {
@@ -34,11 +35,21 @@ struct TemperatureView: View {
                             group: group,
                             error: store.advanced.collectorErrors["temperature"]
                         )
+                        .pageCard(group.id, group.title)
                     }
-                    AdvancedErrorsCard(errors: store.advanced.errors)
+                    if !store.advanced.errors.isEmpty {
+                        AdvancedErrorsCard(errors: store.advanced.errors).pageCard("errors", "采集提示")
+                    }
                 }
             } else {
                 AdvancedAccessCard()
+                .pageCard("access", "需要启用高级传感器")
+                ForEach(temperatureGroups([])) { group in
+                    if let chart = ChartID(rawValue: group.id + "Temp") {
+                        TrendCard(chart: chart, symbol: group.symbol, tint: group.tint)
+                        .pageCard(group.id, group.title)
+                    }
+                }
             }
         }
     }
@@ -49,11 +60,15 @@ struct FansView: View {
 
     var body: some View {
         Page(
+            section: .fans,
             title: "风扇",
             subtitle: "当前转速、目标转速与硬件限制"
         ) {
             if store.advanced.capabilities["fans"] != "unsupported" {
+                TrendCard(chart: .fans, symbol: "fan.fill", tint: .cyan)
+                .pageCard("trend", "风扇转速")
                 FanControlCard()
+                .pageCard("control", "风扇控制")
             }
             if store.advancedSensorsActive {
                 let fanCapability = store.advanced.capabilities["fans"]
@@ -79,6 +94,7 @@ struct FansView: View {
                             unreadable: "检测到风扇硬件，但当前无法访问"
                         )
                     }
+                    .pageCard("fan", "风扇")
                 } else {
                     Card(
                         title: "实时转速",
@@ -105,6 +121,7 @@ struct FansView: View {
                             MetricGrid(metrics: currentSpeeds, tint: .cyan)
                         }
                     }
+                    .pageCard("speed", "实时转速")
                     TelemetrySection(
                         title: "转速范围",
                         symbol: "fan",
@@ -116,10 +133,14 @@ struct FansView: View {
                         tint: .cyan,
                         limit: 20
                     )
+                    .pageCard("range", "转速范围")
                 }
-                AdvancedErrorsCard(errors: store.advanced.errors)
+                if !store.advanced.errors.isEmpty {
+                    AdvancedErrorsCard(errors: store.advanced.errors).pageCard("errors", "采集提示")
+                }
             } else {
                 AdvancedAccessCard()
+                .pageCard("access", "需要启用高级传感器")
             }
         }
     }
@@ -230,6 +251,9 @@ private struct CollapsibleTemperatureGroup: View {
             }
 
             if isExpanded {
+                if let chart = ChartID(rawValue: group.id + "Temp") {
+                    TrendGraph(series: store.series(chart), tint: group.tint).padding(.vertical, 12)
+                }
                 Group {
                     if group.metrics.isEmpty {
                         MetricGrid(
@@ -365,15 +389,12 @@ func temperatureCategory(for name: String) -> String {
 private struct AdvancedErrorsCard: View {
     let errors: [String]
 
-    @ViewBuilder
     var body: some View {
-        if !errors.isEmpty {
-            Card(title: "采集提示", symbol: "exclamationmark.circle", tint: .orange) {
-                ForEach(errors, id: \.self) { error in
-                    Text(error)
-                        .font(.caption.monospaced())
-                        .textSelection(.enabled)
-                }
+        Card(title: "采集提示", symbol: "exclamationmark.circle", tint: .orange) {
+            ForEach(errors, id: \.self) { error in
+                Text(error)
+                    .font(.caption.monospaced())
+                    .textSelection(.enabled)
             }
         }
     }

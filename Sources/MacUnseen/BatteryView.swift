@@ -24,9 +24,10 @@ struct BatteryView: View {
 
     var body: some View {
         Page(
+            section: .battery,
             title: "电池与电源",
             subtitle: "电池状态、寿命记录、供电来源和 USB-C PD 信息",
-            reportSection: .battery
+            showsRefresh: true
         ) {
             Card(
                 title: "电池",
@@ -79,6 +80,7 @@ struct BatteryView: View {
                                    + (store.battery.healthPercentage != nil ? ["Maximum Capacity"] : [])))
             }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: overviewTint)
+            .pageCard("battery", "电池")
 
             Card(title: "历史极值", symbol: "clock.arrow.trianglehead.counterclockwise.rotate.90", tint: .orange) {
                 MetricGrid(
@@ -107,6 +109,7 @@ struct BatteryView: View {
                     tint: .orange
                 )
             }
+            .pageCard("history", "历史极值")
 
             Card(title: "容量", symbol: "chart.bar.fill", tint: .teal) {
                 MetricGrid(metrics: [
@@ -158,6 +161,7 @@ struct BatteryView: View {
                     tint: .teal
                 )
             }
+            .pageCard("capacity", "容量")
 
             Card(title: "电芯状态", symbol: "batteryblock", tint: .green) {
                 if store.battery.cellVoltages.isEmpty {
@@ -194,7 +198,10 @@ struct BatteryView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            .pageCard("cells", "电芯状态")
 
+            TrendCard(chart: .power, symbol: "bolt.fill", tint: .orange)
+            .pageCard("power", "实时功耗")
             Card(title: "充电器与实时输入", symbol: "powerplug.fill", tint: .blue) {
                 Text(tr(store.battery.adapterName ?? "未连接充电器"))
                     .font(.headline)
@@ -244,6 +251,7 @@ struct BatteryView: View {
                     MagSafeDetailsView(connection: connection)
                 }
             }
+            .pageCard("adapter", "充电器与实时输入")
 
             Card(title: "充电器公布的 USB-C PD 档位", symbol: "list.number", tint: .blue) {
                 if store.battery.pdProfiles.isEmpty {
@@ -269,8 +277,9 @@ struct BatteryView: View {
                     }
                 }
             }
+            .pageCard("profiles", "充电器公布的 USB-C PD 档位")
             SystemReportCard(reports: store.systemReports, id: "SPPowerDataType", title: "电源设置与计划",
-                             omitting: ["Battery Information", "AC Charger Information"], expanded: false)
+                             omitting: ["Battery Information", "AC Charger Information"], expanded: false).sortableReport()
         }
     }
 
@@ -322,15 +331,12 @@ struct BatteryView: View {
     }
 
     private var freshLivePower: LivePowerSnapshot? {
-        guard store.advancedSensorsActive,
-              let timestamp = store.advanced.livePower.timestamp else {
-            return nil
+        let candidates = [store.freshHelperPower, store.sampledPower?.fresh(), store.menuPower?.fresh()]
+            .compactMap { $0 }.sorted { ($0.timestamp ?? .distantPast) > ($1.timestamp ?? .distantPast) }
+        if store.battery.externalConnected {
+            return candidates.first { $0.inputPower != nil } ?? candidates.first
         }
-        let age = Date().timeIntervalSince(timestamp)
-        guard age >= -1, age <= 2 else {
-            return nil
-        }
-        return store.advanced.livePower
+        return candidates.first { $0.inputPower == nil || $0.inputPower == 0 }
     }
 
     private func livePowerMetricValue(named names: Set<String>) -> String? {

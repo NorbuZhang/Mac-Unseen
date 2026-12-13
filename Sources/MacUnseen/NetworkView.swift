@@ -9,10 +9,13 @@ struct NetworkView: View {
 
     var body: some View {
         Page(
+            section: .network,
             title: "网络",
             subtitle: "当前 IP、Wi-Fi 协议和累计网络流量",
-            reportSection: .network
+            showsRefresh: true
         ) {
+            TrendCard(chart: .network, symbol: "network", tint: .teal)
+            .pageCard("speed", "网络速率")
             Card(
                 title: "网络状态",
                 symbol: "network",
@@ -45,6 +48,7 @@ struct NetworkView: View {
                     tint: .green
                 )
             }
+            .pageCard("status", "网络状态")
 
             Card(
                 title: "Wi-Fi",
@@ -107,6 +111,7 @@ struct NetworkView: View {
                         + (!store.network.wifi.signalNoise.isEmpty ? ["Signal / Noise"] : [])
                         + (!store.network.wifi.security.isEmpty ? ["Security"] : []))], compact: true)
             }
+            .pageCard("wifi", "Wi-Fi")
 
             if !store.network.interfaces.isEmpty {
                 Card(
@@ -122,12 +127,13 @@ struct NetworkView: View {
                         }
                     }
                 }
+                .pageCard("interfaces", "活动网络接口")
             }
 
             SystemReportCard(reports: store.systemReports, id: "SPNetworkDataType", title: "其他网络服务", expanded: false,
-                             selection: .omittingDevices(field: "BSD Device Name", values: Set(store.network.interfaces.map(\.name))))
+                             selection: .omittingDevices(field: "BSD Device Name", values: Set(store.network.interfaces.map(\.name)))).sortableReport()
             ForEach(["SPEthernetDataType", "SPNetworkLocationDataType", "SPFirewallDataType"], id: \.self) { id in
-                SystemReportCard(reports: store.systemReports, id: id)
+                SystemReportCard(reports: store.systemReports, id: id).sortableReport()
             }
             HardwareUpdatedLabel(date: store.network.updatedAt)
         }
@@ -208,12 +214,12 @@ private struct ConnectionStatusRow: View {
 struct PortsView: View {
     @EnvironmentObject private var store: SensorStore
     var body: some View {
-        Page(title: "端口与外设", subtitle: "USB-C、雷雳连接状态与外接设备", reportSection: .ports) {
+        Page(section: .ports, title: "端口与外设", subtitle: "USB-C、雷雳连接状态与外接设备", showsRefresh: true) {
             Card(
                 title: "USB-C 与雷雳接口",
                 symbol: "cable.connector",
                 tint: .indigo,
-                info: "断开时显示的是端口能力上限；连接后显示系统实际识别到的设备和报告速度。仅凭 40 Gb/s 有时无法可靠区分雷雳 3、雷雳 4 与 USB4，因此不会强行猜测版本。"
+                info: "空闲时显示接口规格。接线后优先显示线缆电子标记声明的速率等级，读不到时显示当前链路。斜线表示同一速率等级的可能协议，不能据此确认雷雳认证。"
             ) {
                 if store.network.ports.isEmpty {
                     Text(tr("未读取到 USB-C / 雷雳端口状态。"))
@@ -226,9 +232,7 @@ struct PortsView: View {
                             subtitle: port.connected
                                 ? emptyFallback(port.deviceName, fallback: "已连接设备")
                                 : "未连接设备",
-                            trailing: [port.protocolName, port.speed]
-                                .filter { !$0.isEmpty }
-                                .joined(separator: " · ")
+                            trailing: port.specification
                         )
                         if port.id != store.network.ports.last?.id {
                             SoftDivider()
@@ -236,7 +240,8 @@ struct PortsView: View {
                     }
                 }
             }
-            SystemReportCard(reports: store.systemReports, id: "SPThunderboltDataType", expanded: false)
+            .pageCard("ports", "USB-C 与雷雳接口")
+            SystemReportCard(reports: store.systemReports, id: "SPThunderboltDataType", expanded: false).sortableReport()
 
             Card(
                 title: "已连接外设",
@@ -274,8 +279,9 @@ struct PortsView: View {
                                           + (device.speed.isEmpty ? [] : ["Speed"])))
                     }, uniquingKeysWith: { $0.intersection($1) }), compact: true)
             }
+            .pageCard("devices", "已连接外设")
             ForEach(SystemReportCategory.categories(for: .ports).filter { !["SPThunderboltDataType", "SPUSBHostDataType"].contains($0.id) }) { category in
-                SystemReportCard(reports: store.systemReports, id: category.id)
+                SystemReportCard(reports: store.systemReports, id: category.id).sortableReport()
             }
             HardwareUpdatedLabel(date: store.network.updatedAt)
         }

@@ -7,24 +7,34 @@ enum PerformanceMetric: CaseIterable, Sendable {
     case cpu, gpu, memory, disk, network
 }
 
-/// Serialized, off the UI actor. Each page session owns a reader so returning
-/// from another page, sleep or background never reuses an old rate baseline.
+/// Each continuous source owns its counter baseline, independent of page focus.
 actor PerformanceReader {
+    private var previousCadence = 1
+    private var previousInstant: ContinuousClock.Instant?
     private var previousCPU: [CPUCounters]?
     private var previousDisk: [String: ByteCounters]?
     private var previousNetwork: [String: ByteCounters]?
     private var previousTime: TimeInterval?
-    private var previousProcesses: [ProcessIdentity: UInt64] = [:]
+    private var previousProcesses: [ProcessIdentity: ProcessCounters] = [:]
+    private var previousSwap: SwapCounters?
+    private var previousProcessSwap: SwapCounters?
     private var previousProcessTime: TimeInterval?
     private var appMetadata: [String: ProcessApplication] = [:]
 
-    func sample(including metrics: Set<PerformanceMetric> = Set(PerformanceMetric.allCases)) -> PerformanceReading {
+    func sample(including metrics: Set<PerformanceMetric> = Set(PerformanceMetric.allCases),
+                cadence: Int = 1) -> PerformanceReading {
+        let instant = ContinuousClock.now
+        let maxGap = max(10, Double(max(previousCadence, cadence)) * 1.5 + 1)
+        // Uptime excludes system sleep. Do not attribute a long suspension to a short active interval.
+        if let previousInstant, instant - previousInstant > .seconds(maxGap) { previousTime = nil }
+        previousInstant = instant
+        previousCadence = cadence
         let now = ProcessInfo.processInfo.systemUptime
         let elapsed = previousTime.map { now - $0 } ?? 0
         let counters = metrics.contains(.cpu) ? Self.cpuCounters() : nil
         var value = PerformanceReading()
         if let counters, let old = previousCPU, old.count == counters.count,
-           elapsed > 0, elapsed <= 10 {
+           elapsed > 0, elapsed <= maxGap {
             value.cores = zip(counters, old).map { $0.usage(since: $1) }
             func total(_ values: [CPUCounters]) -> CPUCounters {
                 values.reduce(CPUCounters(user: 0, system: 0, idle: 0, nice: 0)) {
@@ -34,12 +44,17 @@ actor PerformanceReader {
             }
             value.cpu = total(counters).usage(since: total(old))
         }
-        if metrics.contains(.memory) { value.memory = Self.memory() }
+        if metrics.contains(.memory) {
+            value.memory = Self.memory()
+            value.memory.calculateSwapRates(since: previousSwap, elapsed: elapsed, maxGap: maxGap)
+        }
+        previousSwap = value.memory.swapCounters
         if metrics.contains(.gpu) { value.gpus = Self.gpus() }
         let disk = metrics.contains(.disk) ? Self.diskCounters() : nil
+        value.diskWrittenSinceBoot = disk?.values.reduce(0.0) { $0 + Double($1.output) }
         let network = metrics.contains(.network) ? Self.networkCounters() : nil
-        (value.diskRead, value.diskWrite) = SampleDelta.rates(current: disk, previous: previousDisk, elapsed: elapsed)
-        (value.networkReceive, value.networkSend) = SampleDelta.rates(current: network, previous: previousNetwork, elapsed: elapsed)
+        (value.diskRead, value.diskWrite) = SampleDelta.rates(current: disk, previous: previousDisk, elapsed: elapsed, maxGap: maxGap)
+        (value.networkReceive, value.networkSend) = SampleDelta.rates(current: network, previous: previousNetwork, elapsed: elapsed, maxGap: maxGap)
         var loads = [Double](repeating: 0, count: 3)
         if metrics.contains(.cpu), getloadavg(&loads, 3) == 3 { value.loadAverages = loads }
         previousCPU = counters; previousDisk = disk; previousNetwork = network; previousTime = now
@@ -53,18 +68,23 @@ actor PerformanceReader {
         var pointer: UnsafeMutablePointer<MUProcessSample>?
         let count = MUCopyProcessSamples(&pointer)
         guard count >= 0, let pointer else {
-            previousProcesses = [:]; previousProcessTime = nil
+            previousProcesses = [:]; previousProcessTime = nil; previousProcessSwap = nil
             return ProcessSnapshot(sampledAt: Date(), failed: true)
         }
         defer { MUFreeProcessSamples(pointer) }
-        var next: [ProcessIdentity: UInt64] = [:]
+        var memory = Self.memory()
+        memory.calculateSwapRates(since: previousProcessSwap, elapsed: elapsed)
+        previousProcessSwap = memory.swapCounters
+        let gpuClients = ProcessGPU.read()
+        var next: [ProcessIdentity: ProcessCounters] = [:]
         // The native bridge always terminates the path; reuse one scratch buffer.
         var pathBuffer = [CChar](repeating: 0, count: 4096)
         var liveApplications: Set<String> = []
         var rows = UnsafeBufferPointer(start: pointer, count: Int(count)).map { item in
             let id = ProcessIdentity(pid: item.pid, startSeconds: item.start_seconds, startMicroseconds: item.start_microseconds)
-            let cpuTime: UInt64? = item.has_usage != 0 ? item.cpu_nanoseconds : nil
-            if let cpuTime { next[id] = cpuTime }
+            let counters = ProcessCounters(sample: item, gpu: gpuClients[item.pid])
+            let previous = previousProcesses[id]
+            next[id] = counters
             var name = item.name
             let label = withUnsafeBytes(of: &name) { raw in
                 String(cString: raw.baseAddress!.assumingMemoryBound(to: CChar.self))
@@ -88,17 +108,18 @@ actor PerformanceReader {
             }
             return ProcessReading(
                 id: id, name: label.isEmpty ? "PID \(item.pid)" : label, uid: item.uid,
-                cpu: SampleDelta.processCPU(current: cpuTime, previous: previousProcesses[id], elapsed: elapsed),
-                memory: item.has_usage == 0 ? nil : Double(item.has_footprint != 0 ? item.footprint_bytes : item.resident_bytes),
+                cpu: SampleDelta.processCPU(current: counters.cpu, previous: previous?.cpu, elapsed: elapsed),
+                memory: counters.memory,
                 usesFootprint: item.has_footprint != 0, parentPID: item.parent_pid,
-                executablePath: metadata.0, application: metadata.1
+                executablePath: metadata.0, application: metadata.1,
+                activity: counters.activity(since: previous, elapsed: elapsed)
             )
         }
         // Resolve parent ownership only against this sample, never a stale/reused PID.
         rows = ProcessApplication.inheritingOwners(rows)
         appMetadata = appMetadata.filter { liveApplications.contains($0.key) }
         previousProcesses = next; previousProcessTime = now
-        return ProcessSnapshot(rows: rows, sampledAt: Date())
+        return ProcessSnapshot(rows: rows, memory: memory, sampledAt: Date())
     }
 
     func sampleSystemRuntime() -> SystemRuntime {
@@ -142,6 +163,7 @@ actor PerformanceReader {
         var pageSize: vm_size_t = 0
         if result == KERN_SUCCESS, host_page_size(host, &pageSize) == KERN_SUCCESS {
             let page = Double(pageSize)
+            value.swapCounters = SwapCounters(pagesIn: stats.swapins, pagesOut: stats.swapouts, pageSize: page)
             let wired = Double(stats.wire_count) * page
             let compressed = Double(stats.compressor_page_count) * page
             let cached = (Double(stats.purgeable_count) + Double(stats.external_page_count)) * page
@@ -152,7 +174,10 @@ actor PerformanceReader {
         }
         var swap = xsw_usage()
         var length = MemoryLayout<xsw_usage>.size
-        if sysctlbyname("vm.swapusage", &swap, &length, nil, 0) == 0 { value.swapUsed = Double(swap.xsu_used) }
+        if sysctlbyname("vm.swapusage", &swap, &length, nil, 0) == 0, length == MemoryLayout<xsw_usage>.size {
+            value.swapUsed = Double(swap.xsu_used)
+            value.swapAllocated = Double(swap.xsu_total)
+        }
         value.pressure = SystemIdentityReader.integer("kern.memorystatus_vm_pressure_level")
         // This sysctl and Activity Monitor’s memorystatus_get_level read the same XNU variable.
         if let available = SystemIdentityReader.integer("kern.memorystatus_level"), (0...100).contains(available) {

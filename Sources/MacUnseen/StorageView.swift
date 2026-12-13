@@ -5,6 +5,7 @@ struct StorageView: View {
 
     var body: some View {
         Page(
+            section: .storage,
             title: "存储",
             subtitle: "SSD 寿命、终身总读写量与本次开机的底层 I/O",
             headerAccessory: store.advancedSensorsActive ? nil : AnyView(
@@ -27,8 +28,13 @@ struct StorageView: View {
                 .disabled(store.advancedAccessPending)
                 .help(tr("需要管理员权限读取 NVMe SMART 寿命和终身读写计数"))
             ),
-            reportSection: .storage
+            showsRefresh: true
         ) {
+            TrendCard(chart: .disk, symbol: "internaldrive", tint: .orange)
+            .pageCard("disk", "磁盘 I/O")
+            SwapActivityCard(reading: store.performance, history: store.swapHistory,
+                             onWindowChange: store.selectSwapWindow)
+            .pageCard("swap", "Swap 读写")
             if store.storage.disks.isEmpty {
                 Card(
                     title: "正在读取存储设备",
@@ -58,6 +64,7 @@ struct StorageView: View {
                             ? store.advanced.storageSMART
                             : StorageSMARTSnapshot()
                     )
+                    .pageCard("disk." + disk.id, disk.name)
                 }
             }
 
@@ -73,9 +80,10 @@ struct StorageView: View {
                 ))
                 .foregroundStyle(.secondary)
             }
+            .pageCard("notes", "数据说明")
 
-            SystemReportCard(reports: store.systemReports, id: "SPStorageDataType", title: "卷与文件系统")
-            SystemReportCard(reports: store.systemReports, id: "SPNetworkVolumeDataType")
+            SystemReportCard(reports: store.systemReports, id: "SPStorageDataType", title: "卷与文件系统").sortableReport()
+            SystemReportCard(reports: store.systemReports, id: "SPNetworkVolumeDataType").sortableReport()
             HardwareUpdatedLabel(date: store.storage.updatedAt)
         }
     }

@@ -84,10 +84,18 @@ Source: https://www.python.org/
 The complete Python license text is included under Resources/Licenses as
 Python-3.14-PSF.txt in Python Runtime builds.
 
+Bundled fan service
+-------------------
+The integrated fan service and socket client adapt jbforge/mac-fan-control.
+
+Copyright (c) 2026 jbforge
+License: MIT
+Source: https://github.com/jbforge/mac-fan-control
+Revision: ae14180df9d3c762601e1b0126214049c16a7945
+Full license: Licenses/FanControl-MIT.txt
+
 Private API notice
 ------------------
 Apple does not document the SPU and MultitouchSupport interfaces used here.
-They may change in future macOS releases. Mac Unseen only reads sensor
-reports and does not change fan curves, power limits, or hardware settings.
-
-Bundled fan service and socket client adapted from jbforge/mac-fan-control (MIT). See Licenses/FanControl-MIT.txt.
+These interfaces supply read-only telemetry and may change in future macOS
+releases.

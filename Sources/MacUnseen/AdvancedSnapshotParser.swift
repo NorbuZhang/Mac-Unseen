@@ -118,7 +118,7 @@ enum AdvancedSnapshotParser {
         return snapshot
     }
 
-    private static func parseTelemetry(
+    static func parseTelemetry(
         _ dictionary: [String: Any]
     ) -> [String: [Metric]] {
         var result: [String: [Metric]] = [:]

@@ -7,6 +7,7 @@ extension MemoryPressureLevel {
 }
 
 struct MemoryMonitoringCard: View {
+    @EnvironmentObject private var store: SensorStore
     let reading: MemoryReading
     let history: MemoryPressureHistory
     let pageBytes: UInt64?
@@ -34,7 +35,7 @@ struct MemoryMonitoringCard: View {
                 HStack {
                     Text(history.samples.first.map { $0.date.formatted(date: .omitted, time: .standard) } ?? "—")
                     Spacer()
-                    Text(tr("最近 60 次采样 · 暂停不计时"))
+                    Text(history.window.map { tr($0.title) } ?? (String(history.limit) + " " + tr("个样本")))
                     Spacer()
                     Text(history.samples.last.map { $0.date.formatted(date: .omitted, time: .standard) } ?? "—")
                 }.font(.caption2).foregroundStyle(.secondary).monospacedDigit().padding(.leading, 56)
@@ -71,13 +72,17 @@ struct MemoryMonitoringCard: View {
                 Text(tr("已用 = 应用 + 联动 + 压缩内存；可回收的文件缓存单独列出。"))
                     .font(.caption).foregroundStyle(.secondary)
             }
+            TrendGraph(series: store.series(.memory), tint: AppPalette.accent)
             MetricGrid(metrics: [
                 Metric(name: "应用内存", value: formatMonitoredBytes(reading.app)),
                 Metric(name: "联动内存", value: formatMonitoredBytes(reading.wired)),
                 Metric(name: "压缩内存", value: formatMonitoredBytes(reading.compressed)),
                 Metric(name: "缓存文件", value: formatMonitoredBytes(reading.cached)),
-                Metric(name: "已用交换空间", value: formatMonitoredBytes(reading.swapUsed)),
             ], tint: .purple)
+            SoftDivider()
+            SwapSummary(reading: reading)
+            Text(tr("已分配空间随系统需求调整。换入和换出按内存页大小折算，实际磁盘传输量会受压缩影响。"))
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -103,11 +108,20 @@ struct MemoryPressureGraph: View {
                     grid.addLine(to: CGPoint(x: size.width, y: y))
                     context.stroke(grid, with: .color(.secondary.opacity(0.18)), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
                 }
-                let capacity = MemoryPressureHistory.capacity
-                let columns = history.plotColumns.suffix(capacity)
+                let capacity = history.limit
+                let columns = history.plotColumns
                 var previous: CGPoint?
                 for (index, column) in columns.enumerated() {
-                    let x = HistoryAxis.x(index: index, count: columns.count, capacity: capacity, width: size.width)
+                    let x: CGFloat
+                    if let window = history.window, let end = history.samples.last?.date {
+                        let date: Date
+                        if case .sample(let current) = column { date = current.date }
+                        else if index + 1 < columns.count, case .sample(let next) = columns[index + 1] { date = next.date }
+                        else { date = end }
+                        x = size.width * (1 + date.timeIntervalSince(end) / Double(window.rawValue))
+                    } else {
+                        x = HistoryAxis.x(index: index, count: columns.count, capacity: max(capacity, columns.count), width: size.width)
+                    }
                     guard case let .sample(sample) = column else {
                         var marker = Path()
                         marker.move(to: CGPoint(x: x, y: 0))
@@ -142,7 +156,7 @@ struct MemoryPressureGraph: View {
             }
             .background(.quaternary.opacity(0.22), in: RoundedRectangle(cornerRadius: 4))
             .accessibilityLabel(tr("内存压力历史"))
-            .accessibilityValue(tr(history.samples.last?.level?.title ?? "不可用") + "，" + tr("最近 60 次采样 · 暂停不计时"))
+            .accessibilityValue(tr(history.samples.last?.level?.title ?? "不可用") + "，" + (history.window.map { tr($0.title) } ?? (String(history.limit) + " " + tr("个样本"))))
         }
     }
 }

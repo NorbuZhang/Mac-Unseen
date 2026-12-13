@@ -1,3 +1,4 @@
+import FanServiceProtocol
 import SwiftUI
 
 private extension FanMode {

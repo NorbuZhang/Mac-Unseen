@@ -44,7 +44,7 @@ struct SupportView: View {
     @EnvironmentObject private var languageSettings: LanguageSettings
 
     var body: some View {
-        Page(title: "请我喝杯奶茶", subtitle: "感谢你使用 Mac Unseen。") {
+        Page(section: .support, title: "请我喝杯奶茶", subtitle: "感谢你使用 Mac Unseen。") {
             SupportCard(language: languageSettings.language)
                 .id(languageSettings.language)
         }

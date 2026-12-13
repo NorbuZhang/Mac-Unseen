@@ -35,76 +35,79 @@ struct EnvironmentView: View {
 
     var body: some View {
         Page(
+            section: .environment,
             title: "屏幕角度与环境光",
             subtitle: "屏幕铰链、环境照度和颜色通道"
         ) {
             if store.advancedSensorsActive {
-                EnvironmentTopCardLayout {
-                    Card(
-                            title: "屏幕角度",
-                            symbol: "laptopcomputer",
-                            tint: .cyan,
-                            info: "它表示屏幕与键盘底座之间大约张开了多少度。屏幕合上时接近 0°，正常使用时通常在 90° 到 130° 左右。这个隐藏传感器的原始报告只提供整数度，所以界面不显示小数；轻微晃动或铰链结构也可能让读数在相邻两度之间跳动。",
-                            infoActionTitle: "一架藏起来的手风琴…",
-                            infoAction: { showingAccordion = true }
-                        ) {
-                            let capability =
-                                store.advanced.capabilities["lidAngle"]
-                            if capability == "unsupported"
-                                || capability == "unreadable" {
-                                CapabilityNotice(
-                                    capability: "unsupported",
-                                    unsupported: "此机型没有可访问的屏幕角度传感器",
-                                    unreadable: "此机型没有可访问的屏幕角度传感器"
-                                )
-                            } else {
-                                HStack(spacing: 6) {
-                                    Text(
-                                        store.advanced.environment.lidAngle.map {
-                                            "\(format($0, digits: 0))°"
-                                        } ?? tr("等待数据")
-                                    )
-                                    .font(.system(size: 38, weight: .bold, design: .rounded))
-                                    .foregroundStyle(.primary)
-                                    .fixedSize()
-                                    Spacer(minLength: 4)
-                                    LidAngleDiagram(
-                                        angle: store.advanced.environment.lidAngle
-                                            ?? 90
-                                    )
-                                    .frame(width: 200, height: 78)
-                                    .fixedSize()
-                                    .offset(x: 8)
-                                }
-                            }
+                Card(
+                    title: "屏幕角度",
+                    symbol: "laptopcomputer",
+                    tint: .cyan,
+                    info: "它表示屏幕与键盘底座之间大约张开了多少度。屏幕合上时接近 0°，正常使用时通常在 90° 到 130° 左右。这个隐藏传感器的原始报告只提供整数度，所以界面不显示小数；轻微晃动或铰链结构也可能让读数在相邻两度之间跳动。",
+                    infoActionTitle: "一架藏起来的手风琴…",
+                    infoAction: { showingAccordion = true }
+                ) {
+                    let capability =
+                        store.advanced.capabilities["lidAngle"]
+                    if capability == "unsupported"
+                        || capability == "unreadable" {
+                        CapabilityNotice(
+                            capability: "unsupported",
+                            unsupported: "此机型没有可访问的屏幕角度传感器",
+                            unreadable: "此机型没有可访问的屏幕角度传感器"
+                        )
+                    } else {
+                        HStack(spacing: 6) {
+                            Text(
+                                store.advanced.environment.lidAngle.map {
+                                    "\(format($0, digits: 0))°"
+                                } ?? tr("等待数据")
+                            )
+                            .font(.system(size: 38, weight: .bold, design: .rounded))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.55)
+                            .layoutPriority(1)
+                            Spacer(minLength: 4)
+                            LidAngleDiagram(
+                                angle: store.advanced.environment.lidAngle
+                                    ?? 90
+                            )
+                            .frame(minWidth: 100, idealWidth: 150, maxWidth: 200)
+                            .frame(height: 78)
                         }
-                    .frame(maxHeight: .infinity, alignment: .top)
-
-                    Card(
-                            title: "环境光",
-                            symbol: "sun.max.fill",
-                            tint: ambientTint,
-                            info: "环境光传感器位于屏幕附近，用来判断周围环境是明亮还是昏暗。macOS 通常利用它调节自动亮度和键盘背光。遮住传感器、靠近窗户或打开台灯时，读数会明显变化。"
-                        ) {
-                            HStack(alignment: .top, spacing: 10) {
-                                ForEach(environmentMetrics) { metric in
-                                    MetricTile(
-                                        name: metric.name,
-                                        value: metric.value,
-                                        unit: metric.unit,
-                                        detail: metric.detail,
-                                        info: metric.info,
-                                        tint: ambientTint
-                                    )
-                                    .frame(maxWidth: .infinity)
-                                }
-                            }
-                        }
-                    .frame(maxHeight: .infinity, alignment: .top)
+                    }
                 }
-                .frame(height: 180)
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: ambientIsWarm)
+                .frame(height: 180, alignment: .top)
+                .pageCard("angle", "屏幕角度", compact: true)
 
+                Card(
+                    title: "环境光",
+                    symbol: "sun.max.fill",
+                    tint: ambientTint,
+                    info: "环境光传感器位于屏幕附近，用来判断周围环境是明亮还是昏暗。macOS 通常利用它调节自动亮度和键盘背光。遮住传感器、靠近窗户或打开台灯时，读数会明显变化。"
+                ) {
+                    HStack(alignment: .top, spacing: 10) {
+                        ForEach(environmentMetrics) { metric in
+                            MetricTile(
+                                name: metric.name,
+                                value: metric.value,
+                                unit: metric.unit,
+                                detail: metric.detail,
+                                info: metric.info,
+                                tint: ambientTint
+                            )
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+                .frame(height: 180, alignment: .top)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: ambientIsWarm)
+                .pageCard("ambient", "环境光", compact: true)
+
+                TrendCard(chart: .angle, symbol: "laptopcomputer", tint: .cyan)
+                .pageCard("trend", "屏幕角度曲线")
                 Card(
                     title: "四路原始光谱通道",
                     symbol: "slider.horizontal.3",
@@ -127,8 +130,12 @@ struct EnvironmentView: View {
                         .frame(height: 190)
                     }
                 }
+                .pageCard("spectrum", "四路原始光谱通道")
             } else {
+                TrendCard(chart: .angle, symbol: "laptopcomputer", tint: .cyan)
+                .pageCard("trend", "屏幕角度曲线")
                 AdvancedAccessCard()
+                .pageCard("access", "需要启用高级传感器")
             }
         }
         .background(WindowReader { accordion.window = $0 })
@@ -256,7 +263,7 @@ struct LidAngleDiagram: View {
         GeometryReader { geometry in
             let safeAngle = max(0, min(180, angle))
             let vertex = CGPoint(
-                x: 145,
+                x: min(145, geometry.size.width * 0.62),
                 y: geometry.size.height * 0.80
             )
             let radians = safeAngle * .pi / 180

@@ -14,7 +14,6 @@ final class SensorStore:
     @Published var selectedSection: DashboardSection? = .overview {
         didSet {
             if oldValue != selectedSection {
-                if selectedSection == .motion { vibrationHistory = []; lastMotionTimestamp = nil }
                 navigation.selectedSection = selectedSection
                 if oldValue == .processes { processSnapshot = ProcessSnapshot() }
             }
@@ -45,7 +44,13 @@ final class SensorStore:
     }
     @Published var performance = PerformanceReading()
     @Published var processSnapshot = ProcessSnapshot()
-    @Published var cpuHistory: [Double] = []
+    @Published private(set) var swapHistory = SwapHistory(window: .saved())
+
+    func selectSwapWindow(_ window: SwapWindow) {
+        swapHistory.select(window, at: Date())
+        window.save(in: chartPreferences.defaults)
+    }
+
     @Published var memoryPressureHistory = MemoryPressureHistory()
     @Published var systemIdentity = SystemIdentity()
     @Published private(set) var systemRuntime = SystemRuntime()
@@ -60,6 +65,11 @@ final class SensorStore:
     private var monitoringTask: Task<Void, Never>?
     @Published var system = SystemSnapshot()
     @Published var battery = BatterySnapshot()
+    @Published var menuPower: LivePowerSnapshot?
+    @Published private(set) var sampledPower: LivePowerSnapshot?
+    var freshHelperPower: LivePowerSnapshot? {
+        advancedSensorsActive ? advanced.livePower.fresh() : nil
+    }
     @Published var storage = StorageSnapshot()
     @Published var network = NetworkSnapshot()
     @Published var advanced = AdvancedSnapshot()
@@ -68,10 +78,8 @@ final class SensorStore:
     @Published var trackpadAvailable = false {
         didSet { if oldValue != trackpadAvailable { startRefreshing() } }
     }
-    @Published var trackpadPressureHistory: [Double] = []
     @Published private(set) var expandedTemperatureGroups = Set<String>()
     private var lastMotionTimestamp: Double?
-    @Published var vibrationHistory: [Double] = []
     @Published var targetIMUSampleRate = 100 {
         didSet {
             writeAdvancedConfiguration()
@@ -162,8 +170,12 @@ final class SensorStore:
     private let advancedLogURL: URL
     private let advancedConfigURL: URL
 
-    override init() {
-        let directory = URL(
+    private let probeDirectory: URL?
+    init(defaults: UserDefaults = .standard, sensorDirectory: URL? = nil, probeDirectory: URL? = Bundle.main.resourceURL) {
+        self.probeDirectory = probeDirectory
+        chartPreferences = ChartPreferences(defaults: defaults)
+        chartSeries = Dictionary(uniqueKeysWithValues: ChartID.allCases.map { ($0, TrendSeries($0, defaults: defaults)) })
+        let directory = sensorDirectory ?? URL(
             fileURLWithPath: "/tmp/MacUnseen-\(getuid())",
             isDirectory: true
         )
@@ -174,6 +186,26 @@ final class SensorStore:
         advancedConfigURL = directory.appendingPathComponent("config.json")
         super.init()
         locationManager.delegate = self
+        swapHistory = SwapHistory(window: .saved(in: defaults))
+        swapHistory.setLimit(chartPreferences.pointLimit, at: Date())
+        memoryPressureHistory.configure(window: chartPreferences.lastWindow, pointLimit: chartPreferences.pointLimit, at: Date())
+        chartPreferences.onRetention = { [weak self] window, limit in
+            guard let self else { return }
+            let now = Date()
+            for history in self.chartSeries.values {
+                if let window { history.select(window, at: now) }
+                history.setLimit(limit, at: now)
+            }
+            if let window { self.swapHistory.select(window, at: now) }
+            self.swapHistory.setLimit(limit, at: now)
+            self.memoryPressureHistory.configure(window: window, pointLimit: limit, at: now)
+        }
+        chartPreferences.onChange = { [weak self] in
+            self?.configureTrackpadForSelectedSection()
+            self?.writeAdvancedConfiguration()
+            self?.refreshChartJobs()
+        }
+        configureTrackpadForSelectedSection()
 
         try? FileManager.default.createDirectory(
             at: directory,
@@ -314,7 +346,7 @@ final class SensorStore:
             refreshSelectedSection(force: true)
         } else {
             cancelHardwareStatus()
-            stopTrackpad()
+            configureTrackpadForSelectedSection()
         }
         startRefreshing()
     }
@@ -365,6 +397,11 @@ final class SensorStore:
 
     func stop() {
         stopped = true
+        for task in chartTasks.values { task.cancel() }
+        chartTasks.removeAll()
+        for stream in streams.values { stream.task?.cancel() }
+        streams.removeAll()
+        setBackgroundActivity(false)
         cancelMagSafeFirmware()
         systemReports.setActive(false)
         cancelSystemDetails()
@@ -378,11 +415,13 @@ final class SensorStore:
     }
 
     private func configureTrackpadForSelectedSection() {
-        guard appIsActive, selectedSection == .trackpad else {
+        let foreground = appIsActive && selectedSection == .trackpad
+        if selectedSection != .trackpad && !trackpadTouches.isEmpty { trackpadTouches = [] }
+        guard !stopped, foreground || chartPreferences[.trackpad].enabled else {
             stopTrackpad()
             return
         }
-        startTrackpad()
+        if !trackpadDetails.running { startTrackpad() }
     }
 
     private func startTrackpad() {
@@ -414,6 +453,10 @@ final class SensorStore:
             lastBatteryRefresh = refreshedAt
             lastBatteryMediumRefresh = refreshedAt
             lastBatterySlowRefresh = refreshedAt
+        }
+        if selectedSection == .ports {
+            forceNetworkPortRefresh = true
+            restartHardwareStatusRefreshing()
         }
         if selectedSection == .systemInfo { loadSystemDetails(force: true) }
         systemReports.refreshRequested()
@@ -489,26 +532,229 @@ final class SensorStore:
         }
     }
 
+    let chartPreferences: ChartPreferences
+    private let chartSeries: [ChartID: TrendSeries]
+    private var chartTasks: [ChartJob: Task<Void, Never>] = [:]
+    func series(_ chart: ChartID) -> TrendSeries { chartSeries[chart]! }
+
+    private var streams: [PerformanceMetric: PerformanceStream] = [:]
+    private var backgroundActivity: NSObjectProtocol?
+
+    private func setBackgroundActivity(_ active: Bool) {
+        if active, backgroundActivity == nil {
+            backgroundActivity = ProcessInfo.processInfo.beginActivity(
+                options: .userInitiatedAllowingIdleSystemSleep, reason: "Record enabled monitoring charts")
+        } else if !active, let token = backgroundActivity {
+            ProcessInfo.processInfo.endActivity(token)
+            backgroundActivity = nil
+        }
+    }
+
+    private func configurePerformance(_ plans: [PerformanceMetric: PerformancePlan]) {
+        for metric in Set(streams.keys).subtracting(plans.keys) {
+            streams.removeValue(forKey: metric)?.task?.cancel()
+        }
+        for (metric, plan) in plans where streams[metric]?.plan != plan {
+            let stream = streams[metric] ?? PerformanceStream()
+            streams[metric] = stream
+            stream.configure(plan)
+            stream.task = Task(priority: .utility) { [weak self, weak stream] in
+                while !Task.isCancelled, let stream {
+                    do { try await Task.sleep(until: stream.nextRead, clock: .continuous) }
+                    catch { return }
+                    guard !Task.isCancelled else { return }
+                    let start = ContinuousClock.now
+                    let sample = await stream.reader.sample(including: [metric], cadence: stream.interval)
+                    guard !Task.isCancelled, let self else { return }
+                    self.performance.merge(sample, for: metric)
+                    for (chart, seconds) in stream.received(sample, at: start) {
+                        self.recordPerformance(sample, for: chart, cadence: seconds)
+                    }
+                }
+            }
+        }
+    }
+
+    private func refreshChartJobs() {
+        guard !stopped else { return }
+        let page = appIsActive ? (selectedSection ?? .overview) : nil
+        let allJobs = ChartJob.plan(page: page, settings: chartPreferences.settings, foregroundSeconds: chartPreferences.foregroundSeconds)
+        setBackgroundActivity(!appIsActive && !allJobs.isEmpty)
+        configurePerformance(PerformancePlan.make(page: page, jobs: allJobs, foreground: chartPreferences.foregroundSeconds))
+        let plan = allJobs.filter { $0.id.metric == nil }
+        for key in Set(chartTasks.keys).subtracting(plan) {
+            chartTasks.removeValue(forKey: key)?.cancel()
+        }
+        let now = Date()
+        for history in chartSeries.values { history.trim(at: now) }
+        for job in plan where chartTasks[job] == nil {
+            chartTasks[job] = Task(priority: .utility) { [weak self] in
+                var deadlines = job.temperatureIntervals.mapValues { _ in ContinuousClock.now }
+                while !Task.isCancelled, let self {
+                    let start = ContinuousClock.now
+                    var next = start + .seconds(job.seconds)
+                    if !deadlines.isEmpty {
+                        // All seven groups share one sensor sweep, even with different intervals.
+                        let due = deadlines.filter { $0.value <= start + .milliseconds(100) }.keys
+                        let metrics = await self.readChartTemperatures()
+                        guard !Task.isCancelled else { return }
+                        let peaks = ChartSensors.temperaturePeaks(metrics)
+                        if self.advancedSensorsActive && !(self.appIsActive && self.selectedSection == .temperature) {
+                            let groups = Set(due.compactMap(\.temperatureGroup))
+                            let retained = (self.advanced.telemetry["Temperature"] ?? []).filter {
+                                !groups.contains(temperatureCategory(for: $0.name))
+                            }
+                            self.advanced.telemetry["Temperature"] = retained + metrics.filter {
+                                groups.contains(temperatureCategory(for: $0.name))
+                            }
+                        }
+                        let date = Date()
+                        for key in due {
+                            guard let interval = job.temperatureIntervals[key], let group = key.temperatureGroup else { continue }
+                            self.series(key).append([peaks[group]], at: date, cadence: interval)
+                            deadlines[key] = start + .seconds(interval)
+                        }
+                        next = deadlines.values.min() ?? next
+                    } else {
+                        await self.recordSensor(job)
+                    }
+                    do { try await Task.sleep(until: max(next, .now + .milliseconds(100)), clock: .continuous) }
+                    catch { return }
+                }
+            }
+        }
+    }
+
+    private func recordPerformance(_ value: PerformanceReading, for chart: ChartID, cadence: Int = 1) {
+        guard let date = value.sampledAt else { return }
+        let values: [Double?]
+        switch chart {
+        case .cpu: values = [value.cpu]
+        case .memory: values = [value.memory.used]
+        case .gpu:
+            let gpu = value.gpus.first
+            values = [gpu?.utilization, gpu?.renderer, gpu?.tiler]
+        case .disk: values = [value.diskRead, value.diskWrite]
+        case .network: values = [value.networkReceive, value.networkSend]
+        case .pressure:
+            memoryPressureHistory.append(rawLevel: value.memory.pressure, percent: value.memory.pressurePercent,
+                                         at: date, cadence: cadence)
+            return
+        case .swap:
+            swapHistory.append(value.memory, at: date, cadence: cadence)
+            return
+        default: return
+        }
+        series(chart).append(values, at: date, cadence: cadence)
+    }
+
+    private func readChartTemperatures() async -> [Metric] {
+        if appIsActive, selectedSection == .temperature, advancedSensorsActive,
+           let date = advanced.collectorTimestamps["temperature"], Date().timeIntervalSince(date) < 2,
+           let metrics = advanced.telemetry["Temperature"], !metrics.isEmpty {
+            return metrics
+        }
+        let probe = probeDirectory?.appendingPathComponent("iSMC")
+        return await Task.detached(priority: .utility) { ChartSensors.temperatures(probe: probe) }.value
+    }
+
+    private func recordSensor(_ job: ChartJob) async {
+        let values: [Double?]
+        switch job.id {
+        case .power:
+            let power: LivePowerSnapshot?
+            if let helper = freshHelperPower, helper.systemPower != nil { power = helper }
+            else if let menu = menuPower?.fresh(), menu.systemPower != nil { power = menu }
+            else {
+                let probe = probeDirectory?.appendingPathComponent("LivePowerProbe")
+                power = await Task.detached(priority: .utility) { LivePowerSnapshot.probe(at: probe) }.value
+            }
+            guard !Task.isCancelled else { return }
+            sampledPower = power
+            if !appIsActive || selectedSection != .battery { battery.mergeInput(power) }
+            values = ChartSensors.power(power)
+        case .angle:
+            if appIsActive, selectedSection == .environment, advancedSensorsActive,
+               let angle = advanced.environment.lidAngle, let date = advanced.collectorTimestamps["lidAngle"],
+               Date().timeIntervalSince(date) < 2 { values = [angle] }
+            else {
+                let angle = await Task.detached(priority: .utility) { MenuSampler.readLidAngle() }.value
+                guard !Task.isCancelled else { return }
+                let degrees = angle.map(Double.init)
+                if !appIsActive || selectedSection != .environment {
+                    advanced.environment.lidAngle = degrees
+                }
+                values = [degrees]
+            }
+        case .fans:
+            let probe = probeDirectory?.appendingPathComponent("FanSpeedProbe")
+            let speeds = await Task.detached(priority: .utility) { FanSpeedReading.read(at: probe) }.value
+            guard !Task.isCancelled else { return }
+            values = ChartSensors.fanValues(speeds)
+            if advancedSensorsActive && !(appIsActive && selectedSection == .fans) {
+                let limits = (advanced.telemetry["Fans"] ?? []).filter {
+                    $0.detail?.hasSuffix("Ac") != true && !$0.name.localizedCaseInsensitiveContains("Current Speed")
+                }
+                let current = values.enumerated().compactMap { index, rpm in
+                    rpm.map { Metric(name: "Fan \(index + 1) Current Speed", value: format($0, digits: 0),
+                                     unit: "RPM", detail: "F\(index)Ac") }
+                }
+                advanced.telemetry["Fans"] = limits + current
+            }
+        case .trackpad:
+            guard trackpadDetails.running else { return }
+            if selectedSection == .trackpad {
+                guard readTrackpadTouches() else { return }
+                series(.trackpad).append([trackpadTouches.map(\.pressure).max() ?? 0], at: Date(), cadence: job.seconds)
+                return
+            }
+            var raw = [SLTouchPoint](repeating: SLTouchPoint(), count: Int(SL_MAX_TOUCHES))
+            let count = raw.withUnsafeMutableBufferPointer { SLTrackpadCopyTouches($0.baseAddress, Int32($0.count)) }
+            if count >= 0 {
+                series(.trackpad).append([raw.prefix(Int(count)).map { Double($0.pressure) }.max() ?? 0], at: Date(), cadence: job.seconds)
+            }
+            return
+        case .vibration:
+            guard advancedSensorsActive else { return }
+            let url = advancedOutputURL
+            let motion = await Task.detached(priority: .utility) {
+                guard let data = try? Data(contentsOf: url), let snapshot = AdvancedSnapshotParser.parse(data),
+                      snapshot.status == "running", let date = snapshot.timestamp, Date().timeIntervalSince(date) < 4
+                else { return MotionReading() }
+                return snapshot.motion
+            }.value
+            if !Task.isCancelled, let timestamp = motion.accelerometer?.timestamp, timestamp != lastMotionTimestamp {
+                lastMotionTimestamp = timestamp
+                advanced.motion.vibrationRMS = motion.vibrationRMS
+                series(.vibration).append([motion.vibrationRMS], at: Date(), cadence: job.seconds)
+            }
+            return
+        default: return
+        }
+        guard !Task.isCancelled else { return }
+        series(job.id).append(values, at: Date(), cadence: job.seconds)
+    }
+
     private func restartMonitoring() {
+        refreshChartJobs()
         if !appIsActive || selectedSection != .battery { cancelMagSafeFirmware() }
         if !appIsActive || selectedSection != .systemInfo { cancelSystemDetails() }
         monitoringTask?.cancel()
         monitoringTask = nil
-        monitoringActive = false
-        memoryPressureHistory.pause()
+        monitoringActive = !streams.isEmpty
+        if !chartPreferences[.pressure].enabled { memoryPressureHistory.pause() }
+        // Drop expired samples before displaying a resumed chart, without a background timer.
+        swapHistory.trim(at: Date())
+        memoryPressureHistory.trim(at: Date())
         let section = selectedSection ?? .overview
         systemReports.show(section: section, active: appIsActive)
         if section == .battery, appIsActive { systemReports.request("SPPowerDataType", persistent: true) }
         if section == .systemInfo, appIsActive { loadSystemDetails() }
         guard let interval = MonitoringRefreshPolicy.interval(for: section, active: appIsActive) else { return }
         monitoringActive = true
-        if section == .processes {
-            processSnapshot = ProcessSnapshot()
-        } else if section != .systemInfo {
-            cpuHistory = []
-            performance = PerformanceReading()
-        }
-        // New instance intentionally discards every cumulative-counter baseline.
+        // Dashboard readings already flow through the source streams above.
+        guard section == .processes || section == .systemInfo else { return }
+        if section == .processes { processSnapshot = ProcessSnapshot() }
         let reader = PerformanceReader()
         monitoringTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -517,23 +763,11 @@ final class SensorStore:
                     guard let self, !Task.isCancelled, self.appIsActive,
                           self.selectedSection == section else { return }
                     self.systemRuntime = value
-                } else if section == .processes {
+                } else {
                     let value = await reader.sampleProcesses()
                     guard let self, !Task.isCancelled, self.appIsActive,
                           self.selectedSection == section else { return }
                     self.processSnapshot = value
-                } else {
-                    let value = await reader.sample()
-                    guard let self, !Task.isCancelled, self.appIsActive,
-                          self.selectedSection == section else { return }
-                    self.performance = value
-                    if let date = value.sampledAt {
-                        self.memoryPressureHistory.append(rawLevel: value.memory.pressure, percent: value.memory.pressurePercent, at: date)
-                    }
-                    if let cpu = value.cpu {
-                        self.cpuHistory.append(cpu)
-                        if self.cpuHistory.count > HistoryCapacity.cpu { self.cpuHistory.removeFirst(self.cpuHistory.count - HistoryCapacity.cpu) }
-                    }
                 }
                 try? await Task.sleep(for: .seconds(interval))
             }
@@ -627,9 +861,23 @@ final class SensorStore:
                     return
                 }
                 self.hardwareStatusJob = nil
-                try? await Task.sleep(
-                    for: .seconds(section == .network ? 5 : section == .ports ? 30 : 60)
-                )
+                if section == .ports {
+                    // Poll the USB-C registry only. Run system_profiler on changes
+                    // or at the normal 30 s interval, never for each poll.
+                    let previous = network.cables
+                    for _ in 0..<15 {
+                        try? await Task.sleep(for: .seconds(2))
+                        guard !Task.isCancelled else { return }
+                        let current = await Task.detached(priority: .utility) { HardwareStatusReader.connectedCables() }.value
+                        guard !Task.isCancelled else { return }
+                        if current != previous {
+                            forceNetworkPortRefresh = true
+                            break
+                        }
+                    }
+                } else {
+                    try? await Task.sleep(for: .seconds(section == .network ? 5 : 60))
+                }
             }
         }
     }
@@ -668,15 +916,14 @@ final class SensorStore:
             if advancedSensorsActive, let timestamp = advanced.motion.accelerometer?.timestamp,
                timestamp != lastMotionTimestamp {
                 lastMotionTimestamp = timestamp
-                Self.appendHistory(advanced.motion.vibrationRMS, to: &vibrationHistory)
+                recordFastSensor(.vibration, value: advanced.motion.vibrationRMS, at: now)
             }
         case .environment:
             readAdvancedSnapshot(publishData: true)
             readAdvanced = true
         case .trackpad:
-            readTrackpadTouches()
-            if let pressure = trackpadTouches.map(\.pressure).max() {
-                Self.appendHistory(pressure, to: &trackpadPressureHistory)
+            if trackpadDetails.running, readTrackpadTouches() {
+                recordFastSensor(.trackpad, value: trackpadTouches.map(\.pressure).max() ?? 0, at: now)
             }
         case .temperature, .fans, .storage:
             readAdvancedSnapshot(publishData: true)
@@ -740,13 +987,24 @@ final class SensorStore:
         return merged
     }
 
-    private static func appendHistory(
-        _ value: Double,
-        to history: inout [Double]
-    ) {
-        history.append(value)
-        if history.count > HistoryCapacity.sensor {
-            history.removeFirst(history.count - HistoryCapacity.sensor)
+    private func shouldRecord(_ chart: ChartID, at now: Date, cadence: Int) -> Bool {
+        let last: Date?
+        switch chart {
+        case .pressure: last = memoryPressureHistory.samples.last?.date
+        case .swap:
+            guard let sample = swapHistory.points.last, sample.read != nil || sample.write != nil else { return true }
+            last = sample.date
+        default:
+            last = series(chart).points.last?.date
+        }
+        guard cadence > 0, let last, now >= last else { return true }
+        return now.timeIntervalSince(last) >= Double(cadence) - 0.03
+    }
+
+    private func recordFastSensor(_ chart: ChartID, value: Double, at date: Date) {
+        let cadence = chartPreferences.foregroundSeconds
+        if shouldRecord(chart, at: date, cadence: cadence) {
+            series(chart).append([value], at: date, cadence: cadence)
         }
     }
 
@@ -930,10 +1188,8 @@ final class SensorStore:
         isMagicAnglePresented = true
     }
 
-    private func readTrackpadTouches() {
-        guard trackpadAvailable else {
-            return
-        }
+    private func readTrackpadTouches() -> Bool {
+        guard trackpadAvailable else { return false }
         var rawTouches = [SLTouchPoint](
             repeating: SLTouchPoint(),
             count: Int(SL_MAX_TOUCHES)
@@ -941,6 +1197,7 @@ final class SensorStore:
         let count = rawTouches.withUnsafeMutableBufferPointer { buffer in
             SLTrackpadCopyTouches(buffer.baseAddress, Int32(buffer.count))
         }
+        guard count >= 0 else { return false }
         let touches = rawTouches.prefix(Int(count)).map { touch in
             TrackpadTouch(
                 id: touch.identifier,
@@ -958,6 +1215,7 @@ final class SensorStore:
             )
         }
         trackpadTouches = touches
+        return true
     }
 
     private func updateTrackpadInfo() {
@@ -1049,6 +1307,7 @@ final class SensorStore:
             : 100
         let payload: [String: Any] = [
             "imuSampleRate": sampleRate,
+            "backgroundVibrationSeconds": chartPreferences[.vibration].enabled ? chartPreferences[.vibration].seconds : 0,
             "appActive": appIsActive,
             "highRateActive": appIsActive
                 && (selectedSection == .motion || selectedSection == .environment),

@@ -28,22 +28,27 @@ struct Page<Content: View>: View {
     let subtitle: String
     let headerAccessory: AnyView?
     let showsHeader: Bool
-    let reportSection: DashboardSection?
+    let section: DashboardSection
+    let showsRefresh: Bool
+    @AppStorage private var savedOrder: Data
     let content: Content
 
     init(
+        section: DashboardSection,
         title: String,
         subtitle: String,
         headerAccessory: AnyView? = nil,
         showsHeader: Bool = true,
-        reportSection: DashboardSection? = nil,
+        showsRefresh: Bool = false,
         @ViewBuilder content: () -> Content
     ) {
         self.title = title
         self.subtitle = subtitle
         self.headerAccessory = headerAccessory
         self.showsHeader = showsHeader
-        self.reportSection = reportSection
+        self.section = section
+        self.showsRefresh = showsRefresh
+        _savedOrder = AppStorage(wrappedValue: Data(), PageCardOrder.key(for: section))
         self.content = content()
     }
 
@@ -53,8 +58,15 @@ struct Page<Content: View>: View {
             GeometryReader { viewport in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 22) {
-                        if showsHeader { header.padding(.bottom, 2) }
-                        content
+                        if showsHeader {
+                            Group(subviews: content) { children in
+                                PageCards(section: section, children: children, saved: $savedOrder) { button in
+                                    header(orderButton: button).padding(.bottom, 2)
+                                }
+                            }
+                        } else {
+                            content
+                        }
                     }
                     .frame(width: max(viewport.size.width - 60, 0), alignment: .leading)
                     .padding(.horizontal, 30).padding(.top, 27).padding(.bottom, 36)
@@ -64,7 +76,7 @@ struct Page<Content: View>: View {
         }
     }
 
-    private var header: some View {
+    private func header(orderButton: CardOrderButton?) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .center, spacing: 14) {
                 Text(tr(title))
@@ -72,7 +84,8 @@ struct Page<Content: View>: View {
                     .tracking(-0.45)
                 if let headerAccessory { headerAccessory }
                 Spacer(minLength: 8)
-                if reportSection != nil {
+                if let orderButton { orderButton }
+                if showsRefresh {
                     Button(tr("更新资料"), systemImage: "arrow.clockwise") { actions.refreshSystemInformation() }
                         .buttonStyle(.bordered).tint(AppPalette.accentText)
                 }

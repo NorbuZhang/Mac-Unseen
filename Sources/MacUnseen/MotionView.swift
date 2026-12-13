@@ -41,34 +41,36 @@ struct MotionView: View {
 
     var body: some View {
         Page(
+            section: .motion,
             title: "运动与震动",
             subtitle: "读取机身内部 BMI286 IMU，采样频率可在 25–200 Hz 间调整"
         ) {
             if store.advancedSensorsActive {
-                HStack(alignment: .top, spacing: 16) {
-                    VectorCard(
-                        title: "三轴加速度",
-                        symbol: "move.3d",
-                        reading: store.advanced.motion.accelerometer,
-                        capability: store.advanced.capabilities["accelerometer"],
-                        unit: "g",
-                        tint: .blue,
-                        info: "它可以理解为 Mac 感受到的“推、拉和震动”。X、Y、Z 分别代表机身三个方向；即使电脑静止，传感器也会读到地球重力，所以其中一个方向通常接近 1 g，三个方向合起来也大约是 1 g。移动电脑、敲击桌面或扬声器振动时，数字会立即变化。"
-                    )
-                    VectorCard(
-                        title: "三轴角速度",
-                        symbol: "gyroscope",
-                        reading: store.advanced.motion.gyroscope,
-                        capability: store.advanced.capabilities["gyroscope"],
-                        unit: "°/s",
-                        tint: .purple,
-                        info: "它测量 Mac 正在“转得多快”，而不是已经转到了多少度。X、Y、Z 对应绕机身三个方向旋转，单位 °/s 表示每秒旋转多少度。电脑静止时应接近 0；抬起、转动或晃动电脑时，数值会增大。"
-                    )
-                }
+                VectorCard(
+                    title: "三轴加速度",
+                    symbol: "move.3d",
+                    reading: store.advanced.motion.accelerometer,
+                    capability: store.advanced.capabilities["accelerometer"],
+                    unit: "g",
+                    tint: .blue,
+                    info: "它可以理解为 Mac 感受到的“推、拉和震动”。X、Y、Z 分别代表机身三个方向；即使电脑静止，传感器也会读到地球重力，所以其中一个方向通常接近 1 g，三个方向合起来也大约是 1 g。移动电脑、敲击桌面或扬声器振动时，数字会立即变化。"
+                )
+                .pageCard("acceleration", "三轴加速度", compact: true)
+                VectorCard(
+                    title: "三轴角速度",
+                    symbol: "gyroscope",
+                    reading: store.advanced.motion.gyroscope,
+                    capability: store.advanced.capabilities["gyroscope"],
+                    unit: "°/s",
+                    tint: .purple,
+                    info: "它测量 Mac 正在“转得多快”，而不是已经转到了多少度。X、Y、Z 对应绕机身三个方向旋转，单位 °/s 表示每秒旋转多少度。电脑静止时应接近 0；抬起、转动或晃动电脑时，数值会增大。"
+                )
+                .pageCard("gyroscope", "三轴角速度", compact: true)
 
                 Card(title: "机身姿态估算", symbol: "rotate.3d", tint: .indigo) {
                     MetricGrid(metrics: orientationMetrics, tint: .indigo)
                 }
+                .pageCard("orientation", "机身姿态估算")
 
                 Card(title: "机身震动", symbol: "waveform.path", tint: .orange) {
                     let accelerationCapability =
@@ -101,11 +103,7 @@ struct MotionView: View {
                             unreadable: "检测到机身运动传感器，但当前无法访问"
                         )
                     } else {
-                        Sparkline(
-                            values: store.vibrationHistory,
-                            tint: .orange, capacity: HistoryCapacity.sensor
-                        )
-                        .frame(height: 110)
+                        TrendGraph(series: store.series(.vibration), tint: .orange)
                     }
                     MetricGrid(
                         metrics: accelerationCapability == "unsupported"
@@ -135,8 +133,10 @@ struct MotionView: View {
                         tint: .orange
                     )
                 }
+                .pageCard("vibration", "机身震动")
             } else {
                 AdvancedAccessCard()
+                .pageCard("access", "需要启用高级传感器")
             }
         }
     }

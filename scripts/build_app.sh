@@ -4,7 +4,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD_DIR="$ROOT/work/.build"
 PACKAGE_DIR="$ROOT/work/package"
-APP_NAME="Mac Unseen 0.2.1"
+VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$ROOT/Resources/Info.plist")"
+APP_NAME="Mac Unseen $VERSION"
 EXECUTABLE_NAME="MacUnseen"
 STAGE_APP="$PACKAGE_DIR/$APP_NAME.app"
 OUTPUT_APP="$ROOT/outputs/$APP_NAME.app"
@@ -168,7 +169,7 @@ fi
 
 PYTHONPYCACHEPREFIX="$ROOT/work/pycache" \
     /usr/bin/python3 -m py_compile "$RESOURCES/advanced_sensor_helper.py"
-"$ROOT/scripts/package_fan_service.sh" "$RESOURCES/FanService.pkg"
+"$ROOT/scripts/package_fan_service.sh" "$BIN_DIR/fanctld" "$RESOURCES/FanService.pkg"
 FAN_PACKAGE_SHA="$(/usr/bin/shasum -a 256 "$RESOURCES/FanService.pkg" | /usr/bin/cut -d ' ' -f 1)"
 /usr/bin/plutil -insert FanServiceSHA256 -string "$FAN_PACKAGE_SHA" "$CONTENTS/Info.plist"
 plutil -lint "$CONTENTS/Info.plist"

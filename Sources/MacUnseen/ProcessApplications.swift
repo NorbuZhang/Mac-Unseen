@@ -36,14 +36,26 @@ struct ApplicationProcessGroup: Identifiable {
     let id: String
     let name: String
     let processes: [ProcessReading]
-    var cpu: Double? { sum(\.cpu) }
-    var memory: Double? { sum(\.memory) }
-    var partialCPU: Bool { processes.contains { $0.cpu == nil } }
-    var partialMemory: Bool { processes.contains { $0.memory == nil } }
+    var cpu: Double? { value(for: .cpu) }
+    var memory: Double? { value(for: .memory) }
+    var partialCPU: Bool { isPartial(.cpu) }
+    var partialMemory: Bool { isPartial(.memory) }
     var usesResidentFallback: Bool { processes.contains { $0.memory != nil && !$0.usesFootprint } }
-    private func sum(_ field: KeyPath<ProcessReading, Double?>) -> Double? {
-        let values = processes.compactMap { $0[keyPath: field] }
-        return values.isEmpty ? nil : values.reduce(0, +)
+    func isPartial(_ column: ProcessSortColumn) -> Bool {
+        processes.contains { $0.value(for: column) == nil }
+    }
+
+    func value(for column: ProcessSortColumn) -> Double? {
+        var total: Double?
+        for process in processes {
+            if let value = process.value(for: column) {
+                total = (total ?? 0) + value
+            } else if column == .memoryChange {
+                // A missing signed delta can change the direction of the sum.
+                return nil
+            }
+        }
+        return total
     }
     func matches(_ query: String) -> Bool {
         query.isEmpty || name.localizedCaseInsensitiveContains(query) || processes.contains {
@@ -72,9 +84,9 @@ extension ProcessSort {
         case .pid:
             comparison = lhs.processes.count == rhs.processes.count ? .orderedSame :
                 lhs.processes.count < rhs.processes.count ? .orderedAscending : .orderedDescending
-        case .cpu, .memory:
-            let a = column == .cpu ? lhs.cpu : lhs.memory
-            let b = column == .cpu ? rhs.cpu : rhs.memory
+        default:
+            let a = lhs.value(for: column)
+            let b = rhs.value(for: column)
             if a == nil && b != nil { return false }
             if a != nil && b == nil { return true }
             comparison = a == b ? .orderedSame : (a ?? 0) < (b ?? 0) ? .orderedAscending : .orderedDescending

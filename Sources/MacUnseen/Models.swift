@@ -350,6 +350,7 @@ struct WiFiSnapshot: Equatable, Sendable {
 
 struct PortSnapshot: Identifiable, Equatable, Sendable {
     var id = UUID().uuidString
+    var cableRating: USBCable.Rating?
     var name = "接口"
     var connected = false
     var protocolName = ""
@@ -370,6 +371,7 @@ struct NetworkSnapshot: Equatable, Sendable {
     var interfaces: [NetworkInterfaceSnapshot] = []
     var wifi = WiFiSnapshot()
     var ports: [PortSnapshot] = []
+    var cables: [Int: USBCable] = [:]
     var peripherals: [PeripheralSnapshot] = []
     var vpnInterfaceCount = 0
     var updatedAt: Date?

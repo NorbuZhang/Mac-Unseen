@@ -17,6 +17,7 @@ private final class AppContext: NSObject, ObservableObject {
                                   name: NSWindow.willCloseNotification, object: nil)
         notifications.addObserver(self, selector: #selector(stop),
                                   name: NSApplication.willTerminateNotification, object: nil)
+        monitor.store = store
         monitor.openDashboard = { [weak self] section in
             guard let self else { return }
             store.selectedSection = section
@@ -144,5 +145,12 @@ struct MacUnseenApp: App {
                 }
             }
         }
+
+        Settings {
+            ChartSettingsView(preferences: store.chartPreferences)
+                .environment(\.locale, languageSettings.locale)
+                .id(languageSettings.language)
+                .tint(AppPalette.accent)
+        }.windowResizability(.contentSize)
     }
 }

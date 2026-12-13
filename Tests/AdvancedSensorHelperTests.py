@@ -56,5 +56,26 @@ class TemperaturePollingTests(unittest.TestCase):
         run.assert_not_called()
 
 
+class BackgroundVibrationTests(unittest.TestCase):
+    def test_background_is_opt_in_and_exports_only_summary(self):
+        original = helper.state["motion"]
+        try:
+            helper.state["motion"] = {
+                "accelerometer": {"timestamp": 77, "x": 4},
+                "gyroscope": {"x": 1}, "vibration": {"rms": 0.125, "peak": 0.3},
+            }
+            for interval in (0, -1, True, 99):
+                helper.apply_configuration({"appActive": False, "backgroundVibrationSeconds": interval})
+                self.assertNotIn("motion", helper.snapshot_for_section("inactive"))
+            helper.apply_configuration({"appActive": False, "backgroundVibrationSeconds": 5})
+            expected = {"accelerometer": {"timestamp": 77}, "vibration": {"rms": 0.125}}
+            self.assertEqual(helper.snapshot_for_section("inactive")["motion"], expected)
+            self.assertEqual(helper.snapshot_for_section("battery")["motion"], expected)
+            self.assertIn("gyroscope", helper.snapshot_for_section("motion")["motion"])
+        finally:
+            helper.state["motion"] = original
+            helper.apply_configuration({"appActive": True, "activeSection": "overview"})
+
+
 if __name__ == "__main__":
     unittest.main()

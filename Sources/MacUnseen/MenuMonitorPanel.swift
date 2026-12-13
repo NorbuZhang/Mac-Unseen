@@ -61,7 +61,9 @@ struct MenuMonitorPanel: View {
                             ("已用 / 总内存", formatMonitoredBytes(performance.memory.used) + " / " +
                                 formatMonitoredBytes(performance.memory.total > 0 ? performance.memory.total : nil)),
                             ("压缩内存", formatMonitoredBytes(performance.memory.compressed)),
-                            ("已用交换空间", formatMonitoredBytes(performance.memory.swapUsed))
+                            ("已用交换空间", formatMonitoredBytes(performance.memory.swapUsed)),
+                            ("Swap 换入", MenuReading.rate(performance.memory.swapIn)),
+                            ("Swap 换出", MenuReading.rate(performance.memory.swapOut))
                         ])
                     }
                     if overview || monitor.metric.section == .battery {
@@ -106,7 +108,7 @@ struct MenuMonitorPanel: View {
                     }
                     if overview || monitor.metric == .systemInfo {
                         rows(.systemInfo, [("芯片", data.system?.chipName ?? "—"),
-                                           ("运行时间", data.uptime.map(formatDuration) ?? "—")],
+                                           ("运行时间", data.title(for: .systemInfo, fans: nil))],
                              title: DashboardSection.systemInfo.title)
                     }
                 }

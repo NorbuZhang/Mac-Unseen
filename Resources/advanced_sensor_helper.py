@@ -109,6 +109,7 @@ imu_hardware_rate = RAW_SAMPLE_RATE
 app_active = True
 high_rate_active = False
 active_section = "overview"
+background_vibration_seconds = 0
 section_generation = 0
 sample_counter = 0
 sample_window_start = time.monotonic()
@@ -133,13 +134,15 @@ def append_error(message: str) -> None:
 def apply_configuration(configuration: dict) -> None:
     global app_active, high_rate_active, active_section
     global section_generation, imu_decimation
-    global imu_hardware_rate
+    global imu_hardware_rate, background_vibration_seconds
     allowed_rates = (25, 50, 100, 200)
     requested = int(
         configuration.get("imuSampleRate", DEFAULT_SAMPLE_RATE)
     )
     if requested not in allowed_rates:
         return
+    interval = configuration.get("backgroundVibrationSeconds", 0)
+    background_vibration_seconds = interval if type(interval) is int and interval in (1, 2, 5, 10, 30, 60) else 0
     next_app_active = bool(configuration.get("appActive", True))
     next_section = str(configuration.get("activeSection", "overview"))
     if not next_app_active:
@@ -287,7 +290,7 @@ def atomic_write_json(path: str, payload: dict) -> None:
 
 
 def snapshot_for_section(section: str) -> dict:
-    """Copy only the readings consumed by the currently visible page."""
+    """Publish visible readings plus an opt-in vibration summary."""
     snapshot = {
         "status": state["status"],
         "timestamp": state["timestamp"],
@@ -317,6 +320,13 @@ def snapshot_for_section(section: str) -> dict:
             }
         if section == "battery":
             snapshot["livePower"] = copy.deepcopy(state["livePower"])
+    if background_vibration_seconds and section != "motion":
+        accel = state["motion"]["accelerometer"]
+        if accel is not None:
+            snapshot["motion"] = {
+                "accelerometer": {"timestamp": accel["timestamp"]},
+                "vibration": {"rms": state["motion"]["vibration"]["rms"]},
+            }
     return snapshot
 
 
@@ -1093,7 +1103,8 @@ def register_sensors():
     ):
         del context, result, sender, report_type, report_id
         global accel_decimation, sample_counter, sample_window_start
-        if not app_active or active_section != "motion":
+        foreground = app_active and active_section == "motion"
+        if not foreground and not background_vibration_seconds:
             return
         if length != IMU_REPORT_LEN:
             return
@@ -1110,6 +1121,14 @@ def register_sensors():
         magnitude = math.sqrt(x * x + y * y + z * z)
         dynamic = abs(magnitude - 1.0)
         motion_energy.append(dynamic)
+        if not foreground:
+            # Only the RMS chart is enabled. Skip orientation and gyroscope work.
+            with state_lock:
+                state["motion"]["accelerometer"] = {"timestamp": timestamp * mach_to_seconds}
+                state["motion"]["vibration"]["rms"] = math.sqrt(
+                    sum(value * value for value in motion_energy) / len(motion_energy)
+                )
+            return
 
         now = time.monotonic()
         sample_counter += 1
@@ -1453,6 +1472,8 @@ def main() -> int:
             write_interval = 2.0
         else:
             write_interval = 2.0
+        if background_vibration_seconds:
+            write_interval = min(write_interval, background_vibration_seconds)
         if now - last_write >= write_interval:
             with state_lock:
                 state["timestamp"] = time.time()

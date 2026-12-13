@@ -159,4 +159,9 @@ source provenance if replacing GPL tools with proprietary implementations.
 
 ### Bundled fan service
 
-The optional fan service and its socket protocol are adapted from jbforge/mac-fan-control, revision ae14180df9d3c762601e1b0126214049c16a7945 (MIT). The license is shipped in Resources/Licenses/FanControl-MIT.txt. The embedded installer places the service under /Library/PrivilegedHelperTools.
+Mac Unseen builds the optional fan service from `Sources/FanService`. The
+app and service share the socket protocol in `Sources/FanServiceProtocol`.
+Both adapt jbforge/mac-fan-control, revision
+`ae14180df9d3c762601e1b0126214049c16a7945` (MIT). The original license is
+bundled as `Resources/Licenses/FanControl-MIT.txt`. The embedded installer
+places the service under `/Library/PrivilegedHelperTools` after authorization.

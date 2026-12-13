@@ -23,6 +23,7 @@ struct TrackpadView: View {
 
     var body: some View {
         Page(
+            section: .trackpad,
             title: "触控板原始数据",
             subtitle: "位置、压力和电容数据；压力单位为未经物理标定的相对值"
         ) {
@@ -67,6 +68,7 @@ struct TrackpadView: View {
                         }
                     }
                 }
+                .pageCard("device", "设备信息")
 
                 Card(
                     title: "当前读数",
@@ -103,64 +105,62 @@ struct TrackpadView: View {
                         tint: .cyan
                     )
                 }
+                .pageCard("reading", "当前读数")
 
-                HStack(alignment: .top, spacing: 16) {
-                    Card(
-                        title: "实时触摸面板",
-                        symbol: "hand.draw",
-                        tint: .blue
-                    ) {
-                        TrackpadCanvas(touches: displayedTouches)
-                            .frame(height: 210)
-                    }
+                Card(
+                    title: "实时触摸面板",
+                    symbol: "hand.draw",
+                    tint: .blue
+                ) {
+                    TrackpadCanvas(touches: displayedTouches)
+                        .frame(height: 210)
+                }
+                .pageCard("canvas", "实时触摸面板", compact: true)
 
-                    Card(
-                        title: "当前触点",
-                        symbol: "list.bullet.rectangle",
-                        tint: .purple,
-                        info: "压力是触控板报告的相对按压强度；接触密度是驱动根据手指接触面积和电容分布计算的内部相对值。两者都没有公开的物理单位，适合观察同一次触摸中的相对变化，不能直接换算成重量或压强。"
-                    ) {
-                        if displayedTouches.isEmpty {
-                            Text(tr("等待触控板输入"))
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                                .frame(
-                                    maxWidth: .infinity,
-                                    minHeight: 210,
-                                    alignment: .topLeading
-                                )
-                        } else {
-                            let columns = displayedTouches.count >= 3
-                                ? [
-                                    GridItem(.flexible(), spacing: 10),
-                                    GridItem(.flexible(), spacing: 10),
-                                ]
-                                : [GridItem(.flexible())]
-                            LazyVGrid(columns: columns, spacing: 10) {
-                                ForEach(displayedTouches) { touch in
-                                    TrackpadTouchDetailTile(touch: touch)
-                                }
-                            }
+                Card(
+                    title: "当前触点",
+                    symbol: "list.bullet.rectangle",
+                    tint: .purple,
+                    info: "压力是触控板报告的相对按压强度；接触密度是驱动根据手指接触面积和电容分布计算的内部相对值。两者都没有公开的物理单位，适合观察同一次触摸中的相对变化，不能直接换算成重量或压强。"
+                ) {
+                    if displayedTouches.isEmpty {
+                        Text(tr("等待触控板输入"))
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
                             .frame(
                                 maxWidth: .infinity,
                                 minHeight: 210,
-                                alignment: .top
+                                alignment: .topLeading
                             )
+                    } else {
+                        let columns = displayedTouches.count >= 3
+                            ? [
+                                GridItem(.flexible(), spacing: 10),
+                                GridItem(.flexible(), spacing: 10),
+                            ]
+                            : [GridItem(.flexible())]
+                        LazyVGrid(columns: columns, spacing: 10) {
+                            ForEach(displayedTouches) { touch in
+                                TrackpadTouchDetailTile(touch: touch)
+                            }
                         }
+                        .frame(
+                            maxWidth: .infinity,
+                            minHeight: 210,
+                            alignment: .top
+                        )
                     }
                 }
+                .pageCard("touches", "当前触点", compact: true)
 
                 Card(
                     title: "压力趋势（相对值）",
                     symbol: "chart.xyaxis.line",
                     tint: .pink
                 ) {
-                    Sparkline(
-                        values: store.trackpadPressureHistory,
-                        tint: .pink, capacity: HistoryCapacity.sensor
-                    )
-                    .frame(height: 90)
+                    TrendGraph(series: store.series(.trackpad), tint: .pink)
                 }
+                .pageCard("pressure", "压力趋势（相对值）")
 
             } else {
                 Card(title: "触控板不可用", symbol: "exclamationmark.triangle", tint: .orange) {
