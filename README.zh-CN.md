@@ -2,27 +2,23 @@
 
 [English](README.md) · [下载](https://github.com/NorbuZhang/Mac-Unseen/releases)
 
-看看你的 Mac 正在做什么：从 CPU 和内存占用到电池、温度和系统里不容易找到的传感器数据。Mac Unseen 使用 SwiftUI 开发，适用于 Apple Silicon Mac。
-<img width="2784" height="1744" alt="image" src="https://github.com/user-attachments/assets/52b9421b-371e-42b7-902a-9b733b6962c0" />
-
-
+看看你的 Mac 正在做什么：Mac Unseen 是一款用 SwiftUI 开发的 Apple Silicon Mac 监测工具。你可以把常用读数固定在菜单栏，找出占用突然升高的进程，也可以看看 SSD 从出厂至今一共写入了多少数据。
+<img width="1283" height="875" alt="image" src="https://github.com/user-attachments/assets/89d02d39-5922-4f07-b280-e79aa1157cf4" />
 
 ## 能看什么
 
-- **性能与进程**：查看内存压力、磁盘读写和网络吞吐量。按软件或进程比较 CPU 和 GPU 占用、内存变化、磁盘读写速率及 Swap 换入量，支持搜索和点击表头排序。
-- **电池与供电**：系统健康度、满充容量、Qmax、循环次数、电芯数据、充电功率，以及可读取的 MagSafe 固件。健康度和容量比例分开显示。
-- **硬件与系统**：温度、风扇转速、存储健康、Wi-Fi、端口和外设。USB-C 端口空闲时显示接口规格，接线后优先显示线缆标称速率，读不到时显示当前链路。硬件规格与实时读数放在一起，软件和系统报告支持筛选。
-- **交互传感器**：运动、震动、屏幕开合角度、环境光和触控板触点。也藏了几个小功能，比如用屏幕开合来演奏的手风琴。
+- **芯片功耗明细**　从侧栏打开「实时功耗」或按 ⇧⌘P，查看 CPU、GPU、ANE、内存、内存控制器和芯片总计的瓦数及区间峰值。悬停任一小图可对照同期读数。在菜单栏总览展开「芯片功耗」，点击图钉即可固定多项读数。无需开启隐藏传感器，采集两个样本后即可显示功耗。芯片总计不含屏幕等设备的功耗。可用项目随芯片和系统版本而异。
+- **总览和菜单栏**　把指针移到曲线上，对照同一时刻的 CPU、GPU 和内存读数。菜单栏可以按选择顺序同时显示多项读数。按 ⌘K 快速查找页面。
+- **性能与进程**　在「全景」和「聚焦」之间切换，查看单个核心、内存压力、Swap、磁盘读写和网络流量。进程页可按 CPU 占用、CPU 时间、线程数或网络收发速率排序。仅在「网络」标签可见时读取本机进程的流量汇总。连接关闭后，收发总量可能回落。
+- **电源与硬件**　查看电池健康度、充电容量、功耗、温度、风扇转速、Wi-Fi、USB-C 接口和外设。用「转速诊断」记录风扇实际转速与目标转速的短时变化。部分 MacBook 可通过机身示意图定位接口。「存储」会把内置 NVMe SSD 的终身读写量和本次开机的读写量分开显示。
+- **传感器与飞行**　查看屏幕角度、环境光、环境色温、机身运动和触控板触点。在「运动与震动」点姿态仪，按空格起飞，用方向键或拖动操控。按 L 进入降落，再按 L 返回自由飞行。键盘和鼠标操控无需体感权限。
 
-点击工具栏齿轮，可为 **19 条曲线**分别开启后台采样，或统一设置采样间隔和保留时长。切页或隐藏窗口后，默认每 5 秒记录一次 CPU 和 GPU 占用及已用内存。历史数据只保存在内存中，退出应用后清空。每页可单独调整卡片顺序。默认使用标准设计，也可以通过工具栏的调色板切换到强调色设计。
-
-部分读数依赖 Apple 未公开的接口，是否可用取决于机型和 macOS 版本。
-
-
+曲线从右向左滚动，没有采样的时段保留空白。切到其他应用时，只要窗口还有一部分可见，当前页面就会继续刷新。窗口隐藏后，只记录已开启后台采样的曲线。运动和触控板在失焦后采样需要单独开启。在「设置」里可以调整采样间隔和保留时长，退出应用后曲线历史会清空。
 <details>
 <summary>更多截图</summary>
 
-<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/6c14fd5f-fcd1-4e17-8862-ef748c5ba15f" />
+<img width="1283" height="875" alt="image" src="https://github.com/user-attachments/assets/9b748901-c356-4240-babe-d73564f6b676" />
+
 <img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/5f2f093b-2eda-4b79-9f27-fcf9512f880c" />
 <img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/26852b77-a5c2-468b-b6e8-7dc582c6b72c" />
 <img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/7270db54-abf7-492b-87ab-da4538285262" />
@@ -32,56 +28,42 @@
 
 </details>
 
-## 下载与使用
+## 安装与升级
 
-需要 **Apple Silicon Mac 和 macOS 15 或更新版本**。从 [Releases](https://github.com/NorbuZhang/Mac-Unseen/releases) 下载 ZIP，解压后将应用移到“应用程序”文件夹。
+**Mac Unseen 0.3.1**需要 **Apple Silicon Mac 和 macOS 15 或更新版本**。
 
+1. 从 [Releases](https://github.com/NorbuZhang/Mac-Unseen/releases) 下载 `Mac.Unseen.zip`。同名的 `.sig` 文件供应用内更新时验证签名，手动安装只需下载 ZIP。
 | 版本 | 怎么选 |
 | --- | --- |
 | 标准版 | 下载更小，适用于已安装Python 3的Mac。 |
 | 内置 Python 版 | 自带 Python；没装 Python，或不确定有没有，选这个即可。 |
-
-基础监控不需要 Python。当前发布包未经过 Apple 公证，首次打开若被 macOS 拦截，可前往 **系统设置 → 隐私与安全性 → 仍要打开**。
-
-大多数读数无需管理员权限。需要高级传感器、风扇、功耗或完整 NVMe SMART 数据时，点击 **启用隐藏传感器**，按系统提示授权。显示 Wi-Fi 名称可能还需要定位权限。
-
-## 运行方式
-
-如果你下载的是已经打包好的 App，解压后可以把 `Mac Unseen.app` 移到 `Applications` 里或直接运行。
-社区构建版本可能没有经过 Apple notarization，第一次打开时 macOS 可能会拦截。如果遇到这种情况：
+2. 退出旧版，解压后把 `Mac Unseen.app` 移到「应用程序」文件夹。**从 0.2.2 或更早版本升级，这次需要手动替换旧版。** 原来的偏好设置不会自动迁移，首次打开后请按需重新设置。
+3. 打开 Mac Unseen。此版本未经过 Apple 公证。如果 macOS 拦截首次启动，确认下载来源可信后，打开「系统设置 → 隐私与安全性」，找到 Mac Unseen 的安全提示，点「仍要打开」，再按提示确认。
 
 <img width="269" height="243" alt="image" src="https://github.com/user-attachments/assets/1b356c3d-ab7a-4569-86c3-e3a23d974f58" />
-
-1. 打开 `系统设置`。
-2. 进入 `隐私与安全性`。
-3. 滚动到和 Mac Unseen 相关的安全提示。
-4. 选择 `仍要打开`，然后在下一次启动提示里确认。
 <img width="1436" height="1238" alt="image" src="https://github.com/user-attachments/assets/a1adc774-ccca-42ac-97ae-3057de35f82f" />
 
+安装 0.3.1 后，Mac Unseen 默认每天检查一次 GitHub 正式版。自动或手动检查发现新版后，主窗口各页、设置窗口和菜单栏面板都会显示同一条横幅。关闭横幅后，这个版本不再提醒。点「更新并重启」，应用会下载更新包并验证签名。应用所在目录需要有写入权限。可以在「设置」关闭自动检查，之后仍能在「关于」里点「检查更新」。
 
-也可以先尝试右键点击 App 选择 `打开`，但较新的 macOS 版本仍然可能要求你到 `隐私与安全性` 里确认。
+权限与隐私
 
-大多数基础页面不需要管理员权限。隐藏传感器、风扇遥测、SMC 功耗数据，以及内置 NVMe SSD 的完整 SMART 数据需要管理员授权，因为 macOS 没有通过普通公开 API 暴露这些读数。在应用里点击 `启用隐藏传感器`，然后批准 macOS 弹出的授权提示即可。
+基础监测无需 Python 或管理员权限。部分读数取决于 Mac 机型和 macOS 版本。
 
-Wi-Fi 名称显示可能还需要定位权限。macOS 会把当前 Wi-Fi 名称视为和位置相关的数据。Mac Unseen 只在本机显示这项信息。
+- **隐藏传感器**使用本机安装的 Python 3。在总览点「启用隐藏传感器」，按 macOS 提示授权。采集器不会安装常驻服务。
+- **存储**优先以普通用户权限读取内置 SSD 的累计数据。设备限制读取时，可以尝试授权。无法读取的数值显示为「—」。
+- **风扇控制**首次启用时会单独请求授权，安装本地服务。退出应用后，已应用的风扇设置仍会生效。更新应用不会替换已安装的服务，可在「风扇」页检查服务更新。
+- **Wi-Fi** 名称可能需要定位权限才能显示。硬件读数留在本机，向 GitHub 检查更新时不会上传传感器数据。
 
-## 隐私
+## 构建与反馈
 
-硬件数据只在本机显示，不会上传。应用不会调整风扇转速、功耗限制或亮度。高级采集器在授权后启动，不会安装常驻服务。
-
-## 从源码构建
-
-使用带有 Swift 6.2 或更新版本的 Xcode：
+请使用带有 Swift 6.2 或更新版本的 Xcode。构建依赖和打包步骤见 [BUILDING.md](BUILDING.md)。
 
 ```sh
 swift build -c release
 swift test
+scripts/build_app.sh
 ```
 
-生成应用包前，将同一 Release 的 `Mac-Unseen-0.2.0-build-inputs.tar.xz` 解压到仓库根目录，再运行 `scripts/build_app.sh`。依赖和内置 Python 版的打包步骤见 [BUILDING.md](BUILDING.md)。
+欢迎[提交问题或建议](https://github.com/NorbuZhang/Mac-Unseen/issues)。想支持开发，也可以在应用里点「请我喝杯奶茶」。
 
-## 反馈与许可
-
-发现 Bug 或有好的建议，欢迎[提交 Issue](https://github.com/NorbuZhang/Mac-Unseen/issues)。想支持后续开发，也可以在应用内的“请我喝杯奶茶”页面使用微信、支付宝或 PayPal。
-
-Mac Unseen 的原创代码使用 [MPL-2.0](LICENSE)。第三方组件保留各自的许可，详见[致谢与来源](Resources/Attributions.txt)和[源码分发说明](OPEN_SOURCE_COMPLIANCE.md)。
+Copyright © 2026 [Xuanyu Zhang](https://github.com/NorbuZhang/Mac-Unseen)。原创代码采用 [MPL-2.0](LICENSE)。第三方组件保留各自许可，详见[致谢与来源](Resources/Attributions.txt)和[源码分发说明](OPEN_SOURCE_COMPLIANCE.md)。
