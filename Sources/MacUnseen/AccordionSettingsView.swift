@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Xuanyu Zhang (Mac Unseen, https://github.com/NorbuZhang/Mac-Unseen)
+// SPDX-License-Identifier: MPL-2.0
+
 import SwiftUI
 
 struct AccordionSettingsView: View {
@@ -8,11 +11,8 @@ struct AccordionSettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(spacing: 12) {
-                Image(systemName: "music.note")
-                    .font(.title2)
-                    .foregroundStyle(.cyan)
-                    .frame(width: 46, height: 46)
-                    .background(.cyan.opacity(0.12), in: RoundedRectangle(cornerRadius: 13))
+                Image(systemName: "pianokeys")
+                    .font(.system(size: 34, weight: .light)).foregroundStyle(AppPalette.accentText)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(tr("屏幕里的手风琴"))
                         .font(.title2.bold())
@@ -22,9 +22,12 @@ struct AccordionSettingsView: View {
                 Spacer()
             }
 
-            Toggle(tr("启用手风琴彩蛋"), isOn: Binding(
-                get: { controller.isEnabled }, set: { controller.setEnabled($0) }
-            ))
+            Toggle(
+                tr("启用手风琴彩蛋"),
+                isOn: Binding(
+                    get: { controller.isEnabled }, set: { controller.setEnabled($0) }
+                )
+            )
             .toggleStyle(.switch)
             .disabled(!sensorReady && !controller.isEnabled)
 
@@ -40,20 +43,12 @@ struct AccordionSettingsView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(tr("按住音符键，再轻轻开合屏幕。停止移动后声音渐弱，松开按键停止发声。"))
                     .font(.callout)
-                keyRow([
-                    ("A", "C"), ("S", "D"), ("D", "E"), ("F", "F"), ("G", "G"),
-                    ("H", "A"), ("J", "B"), ("K", "C"), ("L", "D"), (";", "E"),
-                ])
-                keyRow([
-                    ("W", "C♯"), ("E", "D♯"), ("", ""), ("T", "F♯"), ("Y", "G♯"),
-                    ("U", "A♯"), ("", ""), ("O", "C♯"), ("P", "D♯"), ("", ""),
-                ])
+                AccordionKeyboard()
                 Text(tr("Z / X：降低 / 升高八度 · Esc：关闭彩蛋"))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+            Divider()
 
             VStack(spacing: 14) {
                 HStack {
@@ -82,33 +77,55 @@ struct AccordionSettingsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             HStack {
-                Link("Inspired by MAcordion · bruiselea", destination: URL(string: "https://github.com/bruiselea/MAcordion")!)
-                    .font(.caption)
+                Link(
+                    "Inspired by MAcordion · bruiselea", destination: URL(string: "https://github.com/bruiselea/MAcordion")!
+                )
+                .font(.caption)
                 Spacer()
                 Button(tr("完成")) { dismiss() }
                     .keyboardShortcut(.defaultAction)
             }
         }
         .padding(26)
-        .frame(width: 540)
+        .frame(width: 550).background(AppPalette.paper).tint(AppPalette.accent)
         .background(WindowReader { controller.settingsWindow = $0 })
         .onDisappear { controller.settingsWindow = nil }
     }
 
-    private func keyRow(_ pairs: [(key: String, note: String)]) -> some View {
-        HStack(spacing: 0) {
-            ForEach(pairs.indices, id: \.self) { index in
-                let pair = pairs[index]
-                VStack(spacing: 3) {
-                    Text(pair.key).font(.system(.callout, design: .monospaced).bold())
-                    Text(pair.note).font(.system(.caption, design: .monospaced))
-                        .foregroundStyle(.secondary)
+}
+
+private struct AccordionKeyboard: View {
+    let white = ["A", "S", "D", "F", "G", "H", "J", "K", "L", ";"]
+    let notes = ["C", "D", "E", "F", "G", "A", "B", "C", "D", "E"]
+    let black = ["W", "E", "", "T", "Y", "U", "", "O", "P"]
+    var body: some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width / CGFloat(white.count)
+            ZStack(alignment: .topLeading) {
+                HStack(spacing: 0) {
+                    ForEach(white.indices, id: \.self) { i in
+                        VStack(spacing: 2) {
+                            Text(white[i]).font(.headline).foregroundStyle(AppPalette.ink)
+                            Text(notes[i]).font(.caption).foregroundStyle(AppPalette.muted)
+                        }.padding(.bottom, 7).frame(width: width, height: 102, alignment: .bottom)
+                            .background(RoundedRectangle(cornerRadius: 6).fill(AppPalette.wash).padding(.horizontal, 1))
+                            .accessibilityElement(children: .combine)
+                    }
                 }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .combine)
-                .accessibilityHidden(pair.key.isEmpty)
+                ForEach(black.indices, id: \.self) { i in
+                    if !black[i].isEmpty {
+                        VStack(spacing: 3) {
+                            Text(black[i]).font(.headline)
+                            Text(notes[i] + "♯").font(.caption)
+                        }.foregroundStyle(.white).padding(.bottom, 6)
+                            .frame(width: width * 0.6, height: 56, alignment: .bottom)
+                            .background(AppPalette.brandSlate, in: RoundedRectangle(cornerRadius: 5))
+                            .offset(x: (CGFloat(i) + 0.7) * width)
+                            .accessibilityElement(children: .combine)
+                    }
+                }
             }
-        }
+        }.frame(height: 103)
     }
 }
 

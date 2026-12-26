@@ -1,5 +1,19 @@
-Mac Unseen third-party notices
-==============================
+Mac Unseen
+==========
+Copyright © 2026 Xuanyu Zhang
+https://github.com/NorbuZhang/Mac-Unseen
+Original contributions are available under MPL-2.0. The components below
+retain their respective licenses and credits.
+
+Third-party notices
+===================
+
+macmon
+------
+macOS 27 AppleCLPC energy report identifiers
+Copyright (c) 2024 vladkens
+Source: https://github.com/vladkens/macmon/blob/main/src/clpc.rs
+License: MIT, see Licenses/macmon-MIT.txt
 
 MAcordion
 ---------
@@ -34,29 +48,24 @@ Revision: 15c6bb0c6a2d2858559493a28ab23f7ac58648a3
 
 iSMC
 ----
-Mac Unseen bundles the arm64 slice of the official iSMC v0.16.5
-command-line binary. The packaging process removes unused architectures
-and debugging symbols but does not change program behavior.
+Mac Unseen ships three standalone GPL-3.0-only probes derived from dkorunic/iSMC
+v0.16.5. The iSMC filename is retained for compatibility with the helper.
+The Mac Unseen subset implements JSON temperature, power and fan reads using
+the upstream AppleSMC transport, sensor tables, model map and HID research.
+It does not link the upstream Go CLI or its modules. FanSpeedProbe and
+LivePowerProbe use the same transport and numeric decoder.
 
-Copyright (c) Daniel Korunic and contributors
-License: GNU General Public License v3.0
+Copyright (c) Dinko Korunic, Roland Schaer and iSMC contributors
+Mac Unseen adaptations (c) 2026 Xuanyu Zhang, 2026-12-19
 Source: https://github.com/dkorunic/iSMC
 Revision: 9b21ebd2d2a5e8e396e64e7142570c955638a600
-
-The iSMC v0.16.5 project source is included under Resources/Source.
-See OPEN_SOURCE_COMPLIANCE.md for the additional corresponding-source
-condition that applies before binary redistribution.
-Mac Unseen also builds a small read-only fan-speed probe from iSMC's GPL
-AppleSMC transport. Its source, transport source, license, and standalone
-build instructions are included under Resources/Source/FanSpeedProbe.
-
-iSMC's statically linked runtime dependency notices are included under
-Resources/Licenses/iSMC-Dependencies.
+Full license: Licenses/iSMC-GPL-3.0.txt
+Corresponding source and offline build: Source/MacUnseenProbes.tar.xz
 
 smartmontools
 -------------
 Mac Unseen bundles the arm64 Homebrew bottle build of smartctl 7.5 to read
-standard NVMe SMART lifetime counters with administrator authorization.
+standard NVMe SMART lifetime counters. Administrator access is an optional fallback.
 
 Copyright (c) smartmontools contributors
 License: GNU General Public License v2.0 or later
@@ -99,3 +108,8 @@ Private API notice
 Apple does not document the SPU and MultitouchSupport interfaces used here.
 These interfaces supply read-only telemetry and may change in future macOS
 releases.
+
+PayPal
+------
+PayPal mark © PayPal, Inc. Used to identify the PayPal payment option.
+https://www.paypalobjects.com/paypal-ui/logos/svg/paypal-mark-color.svg

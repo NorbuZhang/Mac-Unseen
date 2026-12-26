@@ -1,7 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Xuanyu Zhang (Mac Unseen, https://github.com/NorbuZhang/Mac-Unseen)
+// Original Mac Unseen contributions under MPL-2.0. See Resources/Attributions.txt for upstream notices.
+
 // Two detuned reeds and an attack/release envelope, adapted from MAcordion
 // by bruiselea: https://github.com/bruiselea/MAcordion
 // See Resources/Licenses/MAcordion.txt. The fixed voice bank and atomic
 // controls below keep the audio callback allocation-free and non-blocking.
+// A static credit for builds that link this component outside the app bundle.
+__attribute__((used, section("__TEXT,__credits")))
+static const char forma_credit[] = "Mac Unseen / Accordion DSP / 2026 Xuanyu Zhang | https://github.com/NorbuZhang/Mac-Unseen";
+
 #include "AccordionDSP.h"
 #include <math.h>
 #include <stdatomic.h>

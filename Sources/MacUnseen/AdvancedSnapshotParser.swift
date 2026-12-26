@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Xuanyu Zhang (Mac Unseen, https://github.com/NorbuZhang/Mac-Unseen)
+// SPDX-License-Identifier: MPL-2.0
+
 import Foundation
 
 enum AdvancedSnapshotParser {
@@ -26,23 +29,18 @@ enum AdvancedSnapshotParser {
         snapshot.errors = root["errors"] as? [String] ?? []
 
         if let motion = root["motion"] as? [String: Any] {
-            if let accelerometer = motion["accelerometer"] as? [String: Any] {
-                snapshot.motion.accelerometer = VectorReading(
-                    x: number(accelerometer["x"]) ?? 0,
-                    y: number(accelerometer["y"]) ?? 0,
-                    z: number(accelerometer["z"]) ?? 0,
-                    magnitude: number(accelerometer["magnitude"]),
-                    timestamp: number(accelerometer["timestamp"])
+            func vector(_ key: String) -> VectorReading? {
+                guard let sample = motion[key] as? [String: Any] else { return nil }
+                return VectorReading(
+                    x: number(sample["x"]) ?? 0,
+                    y: number(sample["y"]) ?? 0,
+                    z: number(sample["z"]) ?? 0,
+                    magnitude: number(sample["magnitude"]),
+                    timestamp: number(sample["timestamp"])
                 )
             }
-            if let gyroscope = motion["gyroscope"] as? [String: Any] {
-                snapshot.motion.gyroscope = VectorReading(
-                    x: number(gyroscope["x"]) ?? 0,
-                    y: number(gyroscope["y"]) ?? 0,
-                    z: number(gyroscope["z"]) ?? 0,
-                    magnitude: number(gyroscope["magnitude"])
-                )
-            }
+            snapshot.motion.accelerometer = vector("accelerometer")
+            snapshot.motion.gyroscope = vector("gyroscope")
             if let orientation = motion["orientation"] as? [String: Any] {
                 snapshot.motion.orientation = OrientationReading(
                     roll: number(orientation["roll"]) ?? 0,
@@ -116,6 +114,37 @@ enum AdvancedSnapshotParser {
             snapshot.telemetry = parseTelemetry(ismc)
         }
         return snapshot
+    }
+
+    static func nvme(_ data: Data, device: String) -> StorageSMARTSnapshot? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let source = root["device"] as? [String: Any], source["name"] as? String == device,
+              let log = root["nvme_smart_health_information_log"] as? [String: Any],
+              !log.isEmpty else { return nil }
+        func count(_ key: String) -> UInt64? {
+            guard let raw = log[key] else { return nil }
+            if let value = raw as? NSNumber, CFGetTypeID(value) == CFBooleanGetTypeID() { return nil }
+            return UInt64(String(describing: raw))
+        }
+        // NVMe reports thousands of 512-byte units, independent of sector size.
+        func bytes(_ key: String) -> Double? {
+            count(key).map { Double($0) * 512_000 }
+        }
+        let used = count("percentage_used").map { Double($0) }
+        return StorageSMARTSnapshot(
+            available: true,
+            healthPercentage: used.map { max(0, 100 - $0) },
+            percentageUsed: used,
+            totalBytesRead: bytes("data_units_read"),
+            totalBytesWritten: bytes("data_units_written"),
+            powerOnHours: count("power_on_hours"),
+            powerCycles: count("power_cycles"),
+            unsafeShutdowns: count("unsafe_shutdowns"),
+            mediaErrors: count("media_errors"),
+            availableSpare: count("available_spare").map { Double($0) },
+            temperature: number(log["temperature"]),
+            passed: (root["smart_status"] as? [String: Any])?["passed"] as? Bool
+        )
     }
 
     static func parseTelemetry(

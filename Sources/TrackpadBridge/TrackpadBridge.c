@@ -1,8 +1,15 @@
+// SPDX-FileCopyrightText: 2026 Xuanyu Zhang (Mac Unseen, https://github.com/NorbuZhang/Mac-Unseen)
+// Original Mac Unseen contributions under MPL-2.0. See Resources/Attributions.txt for upstream notices.
+
 /*
  * Multitouch data structures and private API declarations are adapted from
  * Kyome22/OpenMultitouchSupport, Copyright (c) 2019 Takuto Nakamura, under
  * the MIT License. The complete notice is bundled with Mac Unseen.
  */
+
+// A static credit for builds that link this component outside the app bundle.
+__attribute__((used, section("__TEXT,__credits")))
+static const char forma_credit[] = "Mac Unseen / Trackpad integration / 2026 Xuanyu Zhang | https://github.com/NorbuZhang/Mac-Unseen";
 
 #include "TrackpadBridge.h"
 

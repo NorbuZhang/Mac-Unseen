@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Xuanyu Zhang (Mac Unseen, https://github.com/NorbuZhang/Mac-Unseen)
+// Original Mac Unseen contributions under MPL-2.0. See Resources/Attributions.txt for upstream notices.
+
 import AppKit
 import AVFoundation
 import Combine

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Xuanyu Zhang (Mac Unseen, https://github.com/NorbuZhang/Mac-Unseen)
+// Original Mac Unseen contributions under MPL-2.0. See Resources/Attributions.txt for upstream notices.
+
 // Adapted from jbforge/mac-fan-control, commit ae14180d (MIT).
 // See Resources/Licenses/FanControl-MIT.txt.
 import Darwin

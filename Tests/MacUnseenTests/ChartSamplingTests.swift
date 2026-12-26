@@ -1,7 +1,22 @@
+// SPDX-FileCopyrightText: 2026 Xuanyu Zhang (Mac Unseen, https://github.com/NorbuZhang/Mac-Unseen)
+// SPDX-License-Identifier: MPL-2.0
+
 import XCTest
 @testable import MacUnseen
 
 final class ChartSamplingTests: XCTestCase {
+    @MainActor func testRemovedFanChartNoLongerSchedulesReads() throws {
+        let key = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: key))
+        defer { defaults.removePersistentDomain(forName: key) }
+        for id in ChartID.allCases { defaults.set(false, forKey: "chart.\(id.rawValue).enabled") }
+        defaults.set(true, forKey: "chart.fans.enabled")
+        let settings = ChartPreferences(defaults: defaults).settings
+        XCTAssertNil(ChartID(rawValue: "fans"))
+        XCTAssertTrue(ChartJob.plan(page: .fans, settings: settings).isEmpty)
+        XCTAssertTrue(ChartJob.plan(page: nil, settings: settings).isEmpty)
+    }
+
     func testForegroundAndBackgroundPlans() {
         XCTAssertTrue(ChartJob.plan(page: nil, settings: [:]).isEmpty)
         XCTAssertTrue(ChartJob.plan(page: .performance, settings: [:]).isEmpty)
@@ -108,8 +123,6 @@ final class ChartSamplingTests: XCTestCase {
             Metric(name: "SoC", value: "41.5"), Metric(name: "GPU", value: "900")
         ])
         XCTAssertEqual(values, ["cpu":53,"gpu":84,"memory":37,"storage":45,"power":24,"environment":28,"soc":41.5])
-        let speeds = FanSpeedReading(fanCount: 3, speeds: [.init(index: 2, rpm: 1500), .init(index: 1, rpm: 0)])
-        XCTAssertEqual(ChartSensors.fanValues(speeds), [0,1500,nil])
         XCTAssertEqual(ChartSensors.power(.init(inputPower: 0, batteryPower: -6, systemPower: 5)), [5,0,6])
         XCTAssertEqual(ChartSensors.power(nil), [nil,nil,nil])
     }
@@ -136,7 +149,7 @@ final class ChartSamplingTests: XCTestCase {
         for id in [ChartID.cpu, .gpu, .memory] {
             XCTAssertFalse(store.series(id).points.isEmpty)
         }
-        XCTAssertTrue(store.series(.fans).points.isEmpty)
+        XCTAssertTrue(store.series(.power).points.isEmpty)
         XCTAssertTrue(store.swapHistory.points.isEmpty)
         store.chartPreferences[.disk].enabled = false
         store.setAppActive(false)

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Xuanyu Zhang (Mac Unseen, https://github.com/NorbuZhang/Mac-Unseen)
+// SPDX-License-Identifier: MPL-2.0
+
 import Foundation
 
 /// A connection can be present even when macOS exposes no SOP' identity.
@@ -44,12 +47,16 @@ struct USBCable: Equatable, Sendable {
 }
 
 extension PortSnapshot {
+    var linkDescription: String {
+        let rate = AppLocalization.language == .simplifiedChinese
+            ? speed.replacingOccurrences(of: "Up to ", with: "最高 ") : speed
+        return [protocolName, rate].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
     var specification: String {
         if connected, let rating = cableRating { return tr("线缆") + " · " + rating.label }
         if connected && protocolName.isEmpty && speed.isEmpty { return tr("线缆规格未知") }
-        let rate = AppLocalization.language == .simplifiedChinese
-            ? speed.replacingOccurrences(of: "Up to ", with: "最高 ") : speed
-        return [tr(connected ? "链路" : "接口"), protocolName, rate]
+        return [tr(connected ? "链路" : "接口"), linkDescription]
             .filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }

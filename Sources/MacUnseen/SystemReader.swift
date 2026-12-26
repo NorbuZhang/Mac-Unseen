@@ -1,9 +1,18 @@
+// SPDX-FileCopyrightText: 2026 Xuanyu Zhang (Mac Unseen, https://github.com/NorbuZhang/Mac-Unseen)
+// SPDX-License-Identifier: MPL-2.0
+
 import Darwin
 import Foundation
 import IOKit
 import IOKit.ps
 
 enum SystemReader {
+    /// Elapsed time since boot includes sleep. CPU and I/O rates still use
+    /// awake time so a suspended sample cannot skew their deltas.
+    static var timeSinceBoot: TimeInterval {
+        Double(clock_gettime_nsec_np(CLOCK_MONOTONIC)) / 1_000_000_000
+    }
+
     static func readSystem(
         preserving previous: SystemSnapshot = SystemSnapshot(),
         includeStatic: Bool = true,
@@ -12,14 +21,14 @@ enum SystemReader {
         var snapshot = previous
         if includeStatic {
             snapshot.modelIdentifier = sysctlString("hw.model") ?? ""
-            snapshot.modelName = modelDisplayName(for: snapshot.modelIdentifier)
+            snapshot.modelName = familyName() ?? modelDisplayName(for: snapshot.modelIdentifier)
             snapshot.chipName = sysctlString("machdep.cpu.brand_string") ?? ""
             snapshot.serialNumber = platformSerialNumber()
             snapshot.processorCount = ProcessInfo.processInfo.processorCount
             snapshot.memoryTotal = Double(ProcessInfo.processInfo.physicalMemory)
         }
         snapshot.memoryUsed = PerformanceReader.memory().used ?? previous.memoryUsed
-        snapshot.uptime = ProcessInfo.processInfo.systemUptime
+        snapshot.uptime = timeSinceBoot
 
         var loads = [Double](repeating: 0, count: 3)
         if getloadavg(&loads, 3) == 3 {
@@ -27,29 +36,39 @@ enum SystemReader {
         }
 
         if includeDiskUsage {
-            if let values = try? URL(fileURLWithPath: "/").resourceValues(
-                forKeys: [
-                    .volumeTotalCapacityKey,
-                    .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey,
-                ]
-            ) {
-                if let total = values.volumeTotalCapacity, total > 0,
-                   let available = values.volumeAvailableCapacityForImportantUsage
-                       ?? values.volumeAvailableCapacity.map({ Int64($0) }), available >= 0 {
-                    snapshot.diskTotal = Double(total)
-                    snapshot.diskUsed = max(0, Double(total) - Double(available))
-                }
+            let root = URL(fileURLWithPath: "/")
+            let values = try? root.resourceValues(forKeys: [.volumeTotalCapacityKey,
+                .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
+            let total = Double(values?.volumeTotalCapacity ?? 0)
+            let important = values?.volumeAvailableCapacityForImportantUsage.map { Double($0) }
+            let fallback = values?.volumeAvailableCapacity.map { Double($0) }
+            if let usage = diskUsage(total: total, important: important, available: fallback) {
+                snapshot.diskTotal = total
+                snapshot.diskUsed = usage
+            } else {
+                snapshot.diskTotal = 0
+                snapshot.diskUsed = 0
             }
         }
 
-        snapshot.thermalState = switch ProcessInfo.processInfo.thermalState {
+        snapshot.thermalState = thermalState
+        return snapshot
+    }
+
+    static var thermalState: String {
+        switch ProcessInfo.processInfo.thermalState {
         case .nominal: "正常"
         case .fair: "轻度升温"
         case .serious: "较高"
         case .critical: "严重"
         @unknown default: "未知"
         }
-        return snapshot
+    }
+
+    static func diskUsage(total: Double, important: Double?, available: Double?) -> Double? {
+        guard total > 0, total.isFinite else { return nil }
+        let free = [important, available].compactMap { $0 }.filter { $0 >= 0 && $0 <= total }.max()
+        return free.map { total - $0 }
     }
 
     static func readBattery(
@@ -397,6 +416,17 @@ enum SystemReader {
         }
         let bytes = buffer.prefix { $0 != 0 }.map(UInt8.init(bitPattern:))
         return String(decoding: bytes, as: UTF8.self)
+    }
+
+    private static func familyName() -> String? {
+        let product = IORegistryEntryFromPath(kIOMainPortDefault, "IODeviceTree:/product")
+        guard product != IO_OBJECT_NULL else { return nil }
+        defer { IOObjectRelease(product) }
+        guard let data = serviceProperty("product-name", service: product) as? Data,
+              let name = String(data: data, encoding: .utf8)?
+                .trimmingCharacters(in: .controlCharacters)
+                .components(separatedBy: " (").first, name.contains("Mac") else { return nil }
+        return name
     }
 
     private static func modelDisplayName(for identifier: String) -> String {

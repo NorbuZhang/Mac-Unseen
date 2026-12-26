@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Xuanyu Zhang (Mac Unseen, https://github.com/NorbuZhang/Mac-Unseen)
+// SPDX-License-Identifier: MPL-2.0
+
 import XCTest
 import SystemMonitorBridge
 @testable import MacUnseen
@@ -15,6 +18,30 @@ final class ProcessActivityTests: XCTestCase {
         sample.virtual_bytes = 1 << 40
         sample.pageins = ins
         return ProcessCounters(sample: sample)
+    }
+
+    func testCPUTimeAndThreadsUseNativeSnapshotIncludingInitialZero() {
+        var sample = MUProcessSample()
+        sample.cpu_nanoseconds = 7_625_000_000
+        sample.threads = 17
+        let denied = ProcessCounters(sample: sample).activity(since: nil, elapsed: 0)
+        XCTAssertNil(denied.cpuSeconds)
+        XCTAssertNil(denied.threads)
+
+        sample.has_usage = 1
+        let usage = ProcessCounters(sample: sample).activity(since: nil, elapsed: 0)
+        XCTAssertEqual(usage.cpuSeconds, 7.625)
+        XCTAssertNil(usage.threads)
+
+        sample.has_virtual = 1
+        let current = ProcessCounters(sample: sample)
+        XCTAssertEqual(current.activity(since: nil, elapsed: 0).threads, 17)
+        sample.cpu_nanoseconds = 0
+        sample.threads = 0
+        let reset = ProcessCounters(sample: sample).activity(since: current, elapsed: 2)
+        XCTAssertEqual(reset.cpuSeconds, 0)
+        XCTAssertEqual(reset.threads, 0)
+        XCTAssertEqual(ProcessSnapshot().networkStatus, .idle)
     }
 
     func testLiveCountersAndSignedChangesUseActualElapsedTime() {
@@ -107,6 +134,8 @@ final class ProcessActivityTests: XCTestCase {
         let reader = PerformanceReader()
         let first = await reader.sampleProcesses()
         let own = try XCTUnwrap(first.rows.first { $0.id.pid == getpid() })
+        XCTAssertGreaterThan(try XCTUnwrap(own.activity.cpuSeconds), 0)
+        XCTAssertGreaterThan(try XCTUnwrap(own.activity.threads), 0)
         XCTAssertNotNil(own.activity.totalRead)
         XCTAssertNotNil(own.activity.totalWrite)
         XCTAssertNil(own.activity.diskRead)
@@ -114,6 +143,7 @@ final class ProcessActivityTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(80))
         let second = await reader.sampleProcesses()
         let next = try XCTUnwrap(second.rows.first { $0.id == own.id })
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(next.activity.cpuSeconds), try XCTUnwrap(own.activity.cpuSeconds))
         XCTAssertNotNil(next.activity.diskRead)
         XCTAssertNotNil(next.activity.diskWrite)
         XCTAssertNotNil(next.activity.pageIns)

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Xuanyu Zhang (Mac Unseen, https://github.com/NorbuZhang/Mac-Unseen)
+// SPDX-License-Identifier: MPL-2.0
+
 import Foundation
 
 enum AppLanguage: String, CaseIterable, Identifiable {
@@ -12,11 +15,12 @@ final class LanguageSettings: ObservableObject {
     @Published var language: AppLanguage {
         didSet {
             AppLocalization.language = language
+            UserDefaults.standard.set(language.rawValue, forKey: "formaLanguage")
         }
     }
 
     init() {
-        let preferred = Locale.preferredLanguages.first?.lowercased() ?? "en"
+        let preferred = (UserDefaults.standard.string(forKey: "formaLanguage") ?? Locale.preferredLanguages.first ?? "en").lowercased()
         let initial: AppLanguage = preferred.hasPrefix("zh")
             ? .simplifiedChinese
             : .english
@@ -37,7 +41,7 @@ final class LanguageSettings: ObservableObject {
 
 enum AppLocalization {
     nonisolated(unsafe) static var language: AppLanguage = {
-        let preferred = Locale.preferredLanguages.first?.lowercased() ?? "en"
+        let preferred = (UserDefaults.standard.string(forKey: "formaLanguage") ?? Locale.preferredLanguages.first ?? "en").lowercased()
         return preferred.hasPrefix("zh") ? .simplifiedChinese : .english
     }()
 
@@ -73,6 +77,7 @@ func tr(_ key: String) -> String {
 
 private enum EnglishCopy {
     static let values: [String: String] = [
+        "电池": "Battery",
         "首次启用需要管理员授权，在本机安装随应用提供的风扇服务。": "Authorize once to install the bundled fan service on this Mac.",
         "启用风扇控制": "Enable fan control",
         "正在启用…": "Enabling…",
@@ -115,8 +120,6 @@ private enum EnglishCopy {
         "软件": "Software",
         "硬件与连接": "Hardware & Connections",
         "散热": "Thermals",
-        "温度传感器与风扇状态": "Temperature sensors and fan status",
-        "散热分类": "Thermal Category",
         "处理器与缓存": "Processor & Caches",
         "硬件概览": "Hardware Overview",
         "图形与显示器": "Graphics & Displays",
@@ -149,16 +152,11 @@ private enum EnglishCopy {
         "打印机": "Printers",
         "打印机软件": "Printer Software",
         "辅助功能": "Accessibility",
-        "信息类别": "Category",
         "筛选当前报告": "Filter this report",
-        "详细报告按需读取，保留本次结果；点击重新读取更新。": "Reports load on demand and are cached. Click Refresh for a new snapshot.",
-        "正在读取此类别，可随时切换或取消。": "Reading this category. You can switch or cancel at any time.",
         "取消": "Cancel",
         "此类别未能读取。可能是系统限制或读取超时，请重新读取。": "This category could not be read due to a system restriction or timeout. Try Refresh.",
         "没有可报告的项目": "No Reported Items",
-        "此机型或系统未在这个类别下返回信息。": "This Mac or system returned no information in this category.",
         "尚未读取": "Not Yet Loaded",
-        "点击重新读取以加载此类别。": "Click Refresh to load this category.",
         "更新资料": "Refresh Specifications",
         "超级核心": "Super Cores",
         "L1 指令 / 数据（每核心）": "L1 Instruction / Data (per core)",
@@ -174,7 +172,6 @@ private enum EnglishCopy {
         "电源设置与计划": "Power Settings & Schedules",
         "卷与文件系统": "Volumes & File Systems",
         "其他网络服务": "Other Network Services",
-        "运行状态每 5 秒更新；静态资料按需读取。大型软件目录默认折叠。": "Runtime updates every 5 seconds. Static information loads on demand; large software directories start collapsed.",
         "列表方式": "List Mode",
         "按进程": "Processes",
         "按软件": "Applications",
@@ -185,11 +182,8 @@ private enum EnglishCopy {
         "详细信息": "Details",
         "整机信息": "Machine Information",
         "整机、固件与软件资料": "Machine, firmware and software information",
-        "运行状态每 5 秒更新；各硬件的规格与配置已归入对应页面。": "Runtime updates every 5 seconds. Hardware specifications and configuration are now on their respective pages.",
         "已展开": "Expanded",
         "已折叠": "Collapsed",
-        "系统信息分类": "System Information Categories",
-        "概览状态每 5 秒更新；硬件规格首次读取后保留。完整资料请按硬件、网络或软件分类查看。": "Overview status updates every 5 seconds; hardware specifications are cached. Browse Hardware, Network or Software for complete reports.",
         "硬件摘要": "Hardware Summary",
         "核心类型 / 数量": "Core Type / Count",
         "物理核心 / 逻辑核心": "Physical / Logical Cores",
@@ -209,13 +203,9 @@ private enum EnglishCopy {
         "降序": "Descending",
         "未排序": "Unsorted",
         "点击排序，再次点击反转顺序": "Click to sort; click again to reverse",
-        "运行状态、硬件规格、显示器与存储": "Runtime, hardware specifications, displays and storage",
         "正在读取…": "Reading…",
-        "硬件规格首次打开时读取，可手动刷新；运行状态每 5 秒更新，磁盘空间每 60 秒更新。显示器随连接或分辨率变化更新。离开此页或进入后台后暂停定时采样。": "Hardware specifications load on first visit or manual refresh. Runtime updates every 5 seconds and disk space every 60 seconds. Displays update when connections or modes change. Timed sampling pauses when you leave this page or the app becomes inactive.",
-        "部分硬件规格未能读取，可点击“重新读取”重试。未提供的数据以 — 表示。": "Some hardware specifications could not be read. Click Refresh to retry. Unavailable fields show —.",
         "运行状态": "Runtime",
         "进程数为系统当前可枚举的进程数量。负载表示正在运行或等待运行的任务数量，不是 CPU 占用百分比。": "Process count includes currently enumerable system processes. Load averages count running or waiting tasks; they are not CPU usage percentages.",
-        "天 : 时 : 分 : 秒": "Days : hours : minutes : seconds",
         "进程数": "Processes",
         "成员数": "Count",
         "采样时间": "Sample Time",
@@ -225,44 +215,26 @@ private enum EnglishCopy {
         "型号编号": "Model Number",
         "系统固件": "System Firmware",
         "启动加载器": "Boot Loader",
-        "CPU 规格": "CPU Specifications",
-        "核心类型与缓存大小以系统报告为准。L1 按每核心列出；L2 按共享缓存组列出，不将共享缓存重复累加。系统未提供的频率或缓存显示 —。": "Core types and cache sizes come from the system. L1 is per core; L2 is per shared cache group and is not counted repeatedly. Unavailable frequencies or caches show —.",
         "处理器封装": "Processor Packages",
         "硬件虚拟化支持": "Hardware Virtualization",
-        "L1 指令缓存 / 核心": "L1 Instruction Cache / Core",
-        "L1 数据缓存 / 核心": "L1 Data Cache / Core",
         "L2 缓存 / 共享组": "L2 Cache / Shared Group",
         "每组共享 L2 的核心数": "Cores Sharing Each L2",
-        "系统报告频率": "Reported Frequency",
         "L3 缓存": "L3 Cache",
         "内存规格": "Memory Specifications",
         "内存页大小": "Memory Page Size",
-        "系统未提供内存类型、厂商或速率。": "The system did not report memory type, manufacturer or speed.",
         "类型": "Type",
         "制造商": "Manufacturer",
-        "系统报告速率": "Reported Speed",
-        "GPU 规格": "GPU Specifications",
         "GPU 核心数": "GPU Cores",
         "Metal 支持": "Metal Support",
         "统一内存": "Unified Memory",
-        "系统报告显存": "Reported VRAM",
-        "CPU 与 GPU 共用物理内存，不另计一份显存容量。": "CPU and GPU share physical memory; there is no additional VRAM capacity to add.",
         "显示器": "Displays",
-        "渲染像素是当前显示模式的像素尺寸，界面尺寸以逻辑点表示；它们不一定等于面板原生分辨率。可变刷新率屏幕可能不报告固定 Hz，此时显示 —。": "Render pixels describe the current display mode; interface dimensions use logical points. Neither necessarily equals the panel’s native resolution. Variable-refresh displays may not report a fixed Hz value and show —.",
         "内置": "Built-in",
         "外接": "External",
         "主显示器": "Main Display",
-        "渲染像素": "Render Pixels",
-        "界面尺寸": "Interface Size",
-        "缩放倍率": "Scale Factor",
-        "模式刷新率": "Mode Refresh Rate",
-        "存储规格与空间": "Storage Specifications & Space",
-        "启动卷空间按 macOS 可供重要用途使用的空间计算，可能包含可清理空间。物理磁盘列表在首次打开或手动刷新时读取。": "Startup-volume availability uses the macOS capacity available for important usage, which may include purgeable space. Physical disks are read on first visit or manual refresh.",
         "启动卷": "Startup Volume",
         "文件系统": "File System",
         "设备标识符": "Device Identifier",
         "介质类型": "Media Type",
-        "系统未标记为 SSD": "Not identified as SSD",
         "连接协议": "Connection Protocol",
         "固件版本": "Firmware Version",
         "线缆固件": "Cable Firmware",
@@ -277,11 +249,8 @@ private enum EnglishCopy {
         "如果你喜欢 Mac Unseen，欢迎请我喝杯奶茶，支持我继续开发和完善它。谢谢！": "If you find Mac Unseen useful, you can buy me a coffee to support its development. Thank you!",
         "感谢你使用 Mac Unseen。": "Thanks for using Mac Unseen.",
         "支持开发": "Support development",
-        "有好的建议，或是发现了 Bug？欢迎在这里反馈：": "Have a suggestion or found a bug? Let me know on",
-        "支持方式": "Payment method",
         "赞助": "Support",
         "关于与支持": "About & Support",
-        "谢谢你支持 Mac Unseen 的持续开发。": "Thank you for supporting the continued development of Mac Unseen.",
         "微信": "WeChat",
         "支付宝": "Alipay",
         "金额随心，付款将在 PayPal 页面完成。": "Choose an amount on PayPal.",
@@ -307,6 +276,14 @@ private enum EnglishCopy {
         "CPU 占用": "CPU Usage",
         "GPU 占用": "GPU Usage",
         "GPU 时间": "GPU Time",
+        "CPU 时间": "CPU Time",
+        "线程数": "Threads",
+        "下载速率": "Receive Rate",
+        "上传速率": "Send Rate",
+        "累计接收": "Total Received",
+        "累计发送": "Total Sent",
+        "一个逻辑核心满载时 CPU 占用为 100%。CPU 时间从进程启动时累计，线程数为当前值。": "100% CPU equals one fully used logical core. CPU time accumulates since launch. Threads shows the current count.",
+        "速率根据相邻两次采样计算。累计量只统计系统当前报告的连接，连接关闭后可能减少。— 表示等待采样或数据不可用。": "Rates use the last two samples. Totals reflect connections currently reported by macOS and may decrease as connections close. A dash means pending or unavailable data.",
         "GPU 占用按显卡驱动记录的执行时间估算，并行任务合计可能超过 100%。GPU 时间仅累计仍在连接的客户端，驱动未报告时显示 —。": "GPU usage is estimated from driver execution time. Parallel work may exceed 100%. GPU time covers current clients only. A dash indicates missing driver data.",
         "已用内存": "Memory Used",
         "不含可回收缓存": "Excludes reclaimable cache",
@@ -314,9 +291,7 @@ private enum EnglishCopy {
         "网络发送": "Network Send",
         "磁盘读取": "Disk Read",
         "磁盘写入": "Disk Write",
-        "CPU、GPU、内存与实时传输速率": "CPU, GPU, memory and live transfer rates",
         "整机 CPU 占用以所有逻辑核心合计为 100%，由相邻两次计数差值计算。系统负载是等待或正在执行的任务数量，不是 CPU 百分比。": "Total CPU usage is normalized to 100% across all logical cores and calculated between samples. Load averages count running or waiting tasks; they are not CPU percentages.",
-        "最近 60 次采样 · 0–100%": "Last 60 samples · 0–100%",
         "1 分钟负载": "1-minute Load",
         "5 分钟负载": "5-minute Load",
         "15 分钟负载": "15-minute Load",
@@ -325,7 +300,6 @@ private enum EnglishCopy {
         "联动内存": "Wired Memory",
         "压缩内存": "Compressed Memory",
         "缓存文件": "Cached Files",
-        "按软件或进程查看 CPU、GPU、内存和磁盘活动": "CPU, GPU, memory and disk activity by app or process",
         "内存净变化": "RAM Change",
         "换入速率": "Swap In/s",
         "累计换入": "Total In",
@@ -382,9 +356,7 @@ private enum EnglishCopy {
         "正在读取进程…": "Reading processes…",
         "个进程": "processes",
         "驻留": "resident",
-        "机型、硬件规格与 macOS 信息": "Model, hardware specifications and macOS details",
         "重新读取": "Refresh",
-        "硬件规格和系统版本在启动时读取，无需持续刷新。磁盘空间与运行时间每 60 秒更新，也可手动重新读取。": "Hardware and system versions are read at launch without ongoing polling. Disk space and uptime update every 60 seconds, or on manual refresh.",
         "硬件规格": "Hardware Specifications",
         "机型": "Model",
         "芯片": "Chip",
@@ -430,14 +402,10 @@ private enum EnglishCopy {
         "说明": "About",
         "关于": "About",
         "关于 Mac Unseen": "About Mac Unseen",
-        "标准设计": "Standard Design",
         "切换界面语言": "Switch interface language",
-        "硬件遥测中心": "Hardware telemetry, minus the boring bits",
         "高级传感器": "Hidden Sensors",
         "需要管理员授权": "Administrator access required",
         "需要启用高级传感器": "Hidden sensors are off",
-        "加速度计、陀螺仪、屏幕角度和部分 SMC 数据没有公开接口。应用会通过 macOS 管理员授权启动只读采集进程，不修改风扇、功耗或系统设置。":
-            "macOS does not expose public APIs for the accelerometer, gyroscope, display angle, or some SMC data. The app uses administrator approval to launch a read-only collector. It never changes fan control, power settings, or system configuration.",
         "启用并授权": "Enable with Administrator Access",
         "等待系统授权…": "Waiting for macOS approval…",
         "正在连接传感器…": "Connecting sensors…",
@@ -447,11 +415,8 @@ private enum EnglishCopy {
             "Ask macOS for administrator approval to read display angle, motion, temperature, fan, and power telemetry.",
 
         "隐藏彩蛋 · 104°": "HIDDEN FIND · 104°",
-        "你找到了展示桌上的秘密": "You found the showroom secret",
         "104°，一台 Mac 最像在等你伸手碰它的角度。":
             "104°: the angle that makes a Mac look like it is waiting for you to fix it.",
-        "路过不算，得真正停下来。毕竟你已经很熟悉那种只经过她的心，却没能被留下的感觉了。":
-            "Passing through does not count. Stay a while. You have done enough drive-bys in someone else's love story.",
         "背后的故事": "The Story Behind It",
         "关闭": "Close",
         "完成": "Done",
@@ -471,8 +436,6 @@ private enum EnglishCopy {
         "彩蛋要求屏幕连续停在 104° 约 2 秒。短暂经过不会触发，就像你在她心里仅仅路过，也不会自动拥有故事的后续。":
             "The display must settle at 104° for about two seconds. A brief pass will not trigger it. Cameos rarely get a sequel.",
 
-        "普通系统遥测与隐藏硬件传感器的统一仪表盘":
-            "System telemetry and the Mac sensors you were never meant to see",
         "内存": "Memory",
         "磁盘": "Disk",
         "系统负载": "System Load",
@@ -515,11 +478,9 @@ private enum EnglishCopy {
         "屏幕角度曲线": "Lid Angle Chart",
         "调整顺序": "Reorder",
         "调整卡片顺序": "Reorder Cards",
-        "拖动卡片或使用箭头调整顺序。": "Drag rows or use the arrows to reorder cards.",
         "上移": "Move Up",
         "下移": "Move Down",
         "恢复默认顺序": "Restore Default Order",
-        "读取温度、风扇转速、功耗与屏幕角度。": "Read temperatures, fan speeds, power and display angle.",
         "统一设置": "All Charts",
         "已应用": "Applied",
         "应用到全部": "Apply to All",
@@ -553,8 +514,6 @@ private enum EnglishCopy {
             "Only enabled charts keep recording when you switch pages or hide the window. History stays in memory until you quit.",
         "震动记录需要启用隐藏传感器。触控板仅记录最高压力值。后台间隔控制曲线取样，传感器自身的报告频率可能更高。":
             "Vibration requires hidden sensors. The trackpad chart stores only peak pressure. Sensors may report faster than the chart sampling interval.",
-        "前台每秒更新。首个样本显示 —，下一次采样后计算占用率和速率。可在设置中为每条曲线开启后台采样。":
-            "Updates every second on this page. Rates appear after two samples. Enable background sampling for individual charts in Settings.",
         "近期峰值": "Recent Peak",
         "实际采样频率": "Actual Sample Rate",
         "此机型没有对应硬件": "This Mac does not contain this sensor.",
@@ -565,7 +524,6 @@ private enum EnglishCopy {
         "检测到机身运动传感器，但当前无法访问":
             "A chassis motion sensor was detected, but it could not be opened.",
         "等待传感器数据…": "Waiting for sensor data…",
-        "正在读取传感器数据…": "Reading sensor data…",
         "等待首次读取": "Waiting for first reading",
         "正在读取": "Reading…",
         "风扇 1": "Fan 1",
@@ -577,10 +535,10 @@ private enum EnglishCopy {
         "一键满转": "Full Speed",
         "目标转速": "Target Speed",
         "最高转速": "Maximum Speed",
-        "它可以理解为 Mac 感受到的“推、拉和震动”。X、Y、Z 分别代表机身三个方向；即使电脑静止，传感器也会读到地球重力，所以其中一个方向通常接近 1 g，三个方向合起来也大约是 1 g。移动电脑、敲击桌面或扬声器振动时，数字会立即变化。":
-            "Think of this as the push, pull, and vibration felt by the Mac. X, Y, and Z represent its three physical axes. Even at rest, gravity produces roughly 1 g across the combined axes. Move the Mac, tap the desk, or play bass-heavy audio and the readings respond immediately.",
-        "它测量 Mac 正在“转得多快”，而不是已经转到了多少度。X、Y、Z 对应绕机身三个方向旋转，单位 °/s 表示每秒旋转多少度。电脑静止时应接近 0；抬起、转动或晃动电脑时，数值会增大。":
-            "This measures how quickly the Mac is rotating, not its final angle. X, Y, and Z correspond to rotation around each chassis axis, in degrees per second. A stationary Mac should sit near zero; lifting, turning, or rocking it increases the readings.",
+        "加速度计测量沿 X、Y、Z 三个方向的加速度，包含重力。平放时合向量约为 1 g。左右倾斜时，重力在 X 轴上的分量会变化；前后倾斜时，主要变化的是 Y 分量。":
+            "Acceleration along X, Y and Z includes gravity. At rest the magnitude is about 1 g. Tilting sideways changes the X component of gravity. Tilting forward or back mainly changes Y.",
+        "角速度表示每秒绕各轴转过的角度。左右倾斜时主要绕 Y 轴转动，前后倾斜时主要绕 X 轴转动，平放转向时主要绕 Z 轴转动。保持倾斜但停止转动后，角速度会回到接近 0°/s。":
+            "Angular velocity measures rotation about each axis in degrees per second. Tilting sideways turns the Mac about Y, tilting forward or back turns it about X, and turning it on a desk rotates it about Z. Hold a tilt still and the rates return to nearly zero.",
         "表示机身向左或向右倾斜的角度。可以把它想象成飞机左右压低机翼：水平放置时通常接近 0°，左侧或右侧抬高时会向正值或负值变化。":
             "The Mac's side-to-side tilt, like an aircraft lowering one wing. It should be near 0° on a level surface and moves positive or negative as either side is raised.",
         "表示机身前端或后端抬起的角度。可以把它想象成飞机抬头或低头：水平放置时通常接近 0°，垫高掌托或转轴一侧时会变化。":
@@ -592,17 +550,21 @@ private enum EnglishCopy {
         "表示程序每秒实际收到多少次传感器读数。比如 100 Hz 大约等于每秒读取 100 次。频率越高，越容易捕捉短促震动，但会产生更多数据和少量额外开销。由于系统调度和硬件节奏，实际值与所选目标相差一两次属于正常现象。":
             "The number of samples actually received each second. A 100 Hz reading is roughly 100 samples per second. Higher rates capture shorter vibrations but create more data and a little extra overhead. Small differences from the selected rate are normal.",
 
-        "屏幕铰链、环境照度和颜色通道":
-            "Display hinge, illuminance, and ambient spectral channels",
+        "屏幕铰链、环境照度、色温和光谱通道":
+            "Display hinge, illuminance, ambient color temperature, and spectral channels",
         "屏幕角度": "Display Angle",
         "等待数据": "Waiting…",
         "此机型没有可访问的屏幕角度传感器":
             "This Mac does not expose a display-angle sensor.",
         "环境光": "Ambient Light",
         "实际照度": "Illuminance",
+        "环境色温": "Color temp.",
+        "当前无法读取环境色温": "Ambient color temperature is currently unavailable.",
+        "这是 Mac 环境光传感器报告的色温，单位为开尔文（K）。数值越低，光线越偏暖黄，越高则越偏冷蓝。它反映周围的光线，与屏幕的色温设置无关。":
+            "The Mac's ambient light sensor reports color temperature in kelvin (K). Lower readings indicate warmer, yellower light and higher readings indicate cooler, bluer light. The reading is independent of the display's color settings.",
         "此机型没有返回可访问的照度数据":
             "This Mac does not expose a readable illuminance value.",
-        "ALS 归一化强度": "Normalized ALS Intensity",
+        "ALS 归一化强度": "ALS intensity",
         "此机型不提供原始光谱通道":
             "Raw spectral channels are not exposed on this Mac.",
         "此机型不提供可访问的原始光谱通道":
@@ -639,7 +601,6 @@ private enum EnglishCopy {
         "压力是触控板报告的相对按压强度；接触密度是驱动根据手指接触面积和电容分布计算的内部相对值。两者都没有公开的物理单位，适合观察同一次触摸中的相对变化，不能直接换算成重量或压强。":
             "Pressure is the trackpad's relative press intensity. Contact density is an internal relative value derived from contact area and capacitive distribution. Neither has a documented physical unit, so they are useful for comparing changes within a touch but cannot be converted directly into weight or physical pressure.",
         "等待触控板输入": "Waiting for trackpad input",
-        "触摸触控板以查看原始压力数据": "Touch the trackpad to see raw pressure data",
         "触控板不可用": "Trackpad Unavailable",
         "没有找到可由 MultitouchSupport 访问的内置触控板。":
             "No built-in trackpad accessible through MultitouchSupport was found.",
@@ -647,8 +608,6 @@ private enum EnglishCopy {
             "The private trackpad API reports integer dimensions at roughly one-hundredth-millimeter scale. For example, 12480 × 7680 is shown as approximately 124.8 × 76.8 mm. This is the approximate sensing area, not screen pixels or the normalized 0–1 touch coordinates.",
         "触控板内部电容感应网格的行数与列数。系统结合多个感应单元的变化，估算手指位置、接触面积、移动方向和触摸强弱。":
             "The rows and columns in the trackpad's capacitive sensing grid. Changes across multiple cells are combined to estimate position, contact area, direction, and touch intensity.",
-        "表示应用是否已成功连接触控板的原始多点数据流。可读取时能获得触点位置、接触面积和内部相对压力。不同 MacBook 的触控板结构并不完全相同，例如 MacBook Neo 使用机械式多点触控板，因此这里不把数据流等同于 Force Touch。":
-            "Whether the app connected to the raw multitouch stream. It can provide touch position, contact area, and an internal relative pressure value. Trackpad hardware differs between MacBooks; for example, MacBook Neo uses a mechanical multitouch trackpad, so the app does not equate this stream with Force Touch.",
         "这是触控板报告的内部相对压力，不是牛顿或克。它适合比较同一根手指按得更轻还是更重，但不同手指、接触面积和触点位置都会影响数值。只有经过已知重量校准后，实验性电子秤功能才可能换算成克。":
             "The trackpad's internal relative pressure value, not newtons or grams. It can compare lighter and harder presses from the same finger, but finger choice, contact area, and location all affect it. Converting it to weight would require calibration against known masses.",
         "当前所有触点中最大的原始压力值。它没有公开的物理单位，只能用于观察相对变化，不能直接解释为重量。":
@@ -659,7 +618,6 @@ private enum EnglishCopy {
         "来自 SMC 与 HID Sensor Hub 的温度传感器":
             "Temperature sensors reported by the SMC and HID Sensor Hub",
         "温度传感器": "Temperature Sensors",
-        "当前机型没有返回温度数据。": "This Mac did not return temperature data.",
         "此机型没有返回可访问的温度传感器":
             "This Mac does not expose readable temperature sensors.",
         "检测到温度传感器，但当前无法读取":
@@ -685,15 +643,12 @@ private enum EnglishCopy {
             "Internal SoC, PMU, logic-board diode, and virtual aggregate sensors. Their names are low-level; use the group to observe thermal distribution rather than diagnosing hardware from one numbered reading.",
         "组内最高": "Group high",
         "采集提示": "Collector Notes",
-        "当前机型没有返回这一类数据。": "This Mac did not return data for this category.",
 
         "当前转速、目标转速与硬件限制":
             "Current speed, target speed, and hardware limits",
         "实时转速": "Live Fan Speed",
         "正在读取实时转速…": "Reading live fan speed…",
         "转速范围": "Fan Range",
-        "这是风扇此刻真正的转速，单位为 RPM（每分钟转数）。0 RPM 表示风扇当前停转，属于 Apple Silicon Mac 在温度较低时的正常状态；负载或温度升高后，转速会自动上升。":
-            "The fan's actual current speed in revolutions per minute. A reading of 0 RPM is normal on Apple silicon Macs when temperatures are low; fan speed rises automatically with sustained heat or load.",
         "此机型采用无风扇设计，没有风扇硬件":
             "This Mac uses a fanless design and has no fan hardware.",
         "检测到风扇硬件，但当前无法访问":
@@ -749,12 +704,8 @@ private enum EnglishCopy {
             "The battery management system’s learned estimate of total chemical cell capacity. This shows the lowest cell Qmax. It differs from usable full charge capacity, may exceed the design rating, and can be revised after charging or discharging. It is not used for system health or the full charge capacity ratio. Unsupported models show —.",
         "电池此刻估算还剩多少电量，读取 AppleRawCurrentCapacity，单位为 mAh。它会随充电和使用变化；这是剩余电量，不是满充容量，也不是健康度。":
             "Estimated charge remaining now, read from AppleRawCurrentCapacity in mAh. It changes as the battery charges or discharges. This is remaining charge, not full charge capacity or battery health.",
-        "最近 60 次采样 · 暂停不计时":
-            "Last 60 samples · Pauses omitted",
         "虚线：采样暂停":
             "Dashed line: sampling paused",
-        "曲线记录系统报告的压力等级，不是内存占用百分比。切换页面或进入后台时保留已有样本，返回后继续；暂停时间压缩为虚线，空白表示无数据。":
-            "The graph shows macOS pressure levels, not memory usage percentage. Samples are retained when switching pages or entering the background, then continue on return. Pauses are compressed into dashed breaks; blank areas indicate no data.",
         "已开机时间": "Uptime",
         "磁盘已用": "Disk Used",
         "健康度": "Health",
@@ -769,6 +720,7 @@ private enum EnglishCopy {
         "实时输入功率": "Live Input Power",
         "实时输入电压": "Live Input Voltage",
         "实时输入电流": "Live Input Current",
+        "电池温度": "Battery Temperature",
         "充电器公布的 USB-C PD 档位": "USB-C PD Profiles Advertised by the Adapter",
         "当前没有可显示的 PD 档位。": "No USB-C PD profiles are currently available.",
         "当前": "Active",
@@ -785,8 +737,6 @@ private enum EnglishCopy {
         "显示电池此刻是否正在接收充电电流。即使接着充电器，电量已满、电池温度较高或系统启用优化充电时，也可能显示未充电。":
             "Whether the battery is currently accepting charge. A connected adapter may still show Not Charging when the battery is full, warm, or held by optimized charging.",
         "BMS 估算容量": "BMS Estimated Capacity",
-        "强调色设计": "Accent Design",
-        "切换右侧区域设计": "Switch Detail-Area Design",
 
         "SSD 寿命、终身总读写量与本次开机的底层 I/O":
             "SSD endurance, lifetime reads and writes, and I/O since boot",
@@ -797,8 +747,8 @@ private enum EnglishCopy {
         "本次已写入": "Written This Boot",
         "数据说明": "How to Read This Data",
         "终身 SMART 统计": "Lifetime SMART Statistics",
-        "启用隐藏传感器后显示健康度和终身总读写量。":
-            "Enable hidden sensors to read drive health and lifetime I/O.",
+        "可尝试授权读取健康度和终身总读写量。":
+            "Try granting access to read drive health and lifetime I/O.",
         "磁盘健康度": "Drive Health",
         "已用寿命": "Endurance Used",
         "终身总 I/O": "Lifetime Total I/O",
@@ -816,12 +766,10 @@ private enum EnglishCopy {
         "写入操作": "Write Operations",
         "读取错误": "Read Errors",
         "写入错误": "Write Errors",
-        "健康度按 NVMe SMART 的 Percentage Used 计算：健康度 = 100% − 已用寿命。它反映 SSD 额定写入寿命的消耗程度，不是故障概率，也不能保证磁盘不会突然损坏。终身读写量来自 SSD 自身累计计数，本次开机 I/O 来自 macOS 驱动层，两者统计口径不同。":
-            "Drive health is calculated from the NVMe Percentage Used field: health equals 100% minus endurance used. It describes rated write endurance, not failure probability, and cannot guarantee that a drive will not fail unexpectedly. Lifetime reads and writes come from the SSD controller; since-boot I/O comes from the macOS driver, so the two sets use different accounting.",
-        "需要管理员权限读取 NVMe SMART 寿命和终身读写计数":
-            "Administrator access is required to read NVMe endurance and lifetime I/O counters.",
-        "这些计数由 SSD 控制器保存，不会在普通重启后归零。读取 Apple 内置 NVMe SSD 的完整 SMART 数据需要管理员授权。":
-            "These counters are stored by the SSD controller and survive normal restarts. Reading complete SMART data from Apple's internal NVMe storage requires administrator approval.",
+        "尝试以管理员权限读取 NVMe SMART 寿命和终身读写计数":
+            "Try reading NVMe endurance and lifetime I/O counters with administrator access.",
+        "这些计数由 SSD 控制器保存，不会在普通重启后归零。部分设备可能需要管理员授权。":
+            "These counters are stored by the SSD controller and survive normal restarts. Some devices may require administrator approval.",
         "按 NVMe 标准的已用寿命字段计算：100% 减去 Percentage Used。它代表额定耐久度余量，不是故障概率。":
             "Calculated from the NVMe Percentage Used field: 100% minus endurance used. It represents rated endurance remaining, not the probability of failure.",
         "SSD 从投入使用以来累计的数据读取量与写入量之和。NVMe 以 512,000 字节为一个 Data Unit 进行统计。":
@@ -831,8 +779,6 @@ private enum EnglishCopy {
         "这些数值从本次 macOS 启动后开始累计，重启会归零；它们不是硬盘出厂以来的终身写入量。":
             "These counters begin at the current macOS boot and reset after a restart. They are not lifetime drive totals.",
 
-        "当前 IP、Wi-Fi 协议、网络流量和 USB-C / 雷雳连接状态":
-            "Current IP addresses, Wi-Fi link, network traffic, and USB-C / Thunderbolt status",
         "网络状态": "Network Status",
         "连接状态": "Connection",
         "已连接": "Connected",
@@ -862,10 +808,6 @@ private enum EnglishCopy {
         "本次开机已发送": "Sent Since Boot",
         "只根据当前活动网络接口及其 IP 地址判断，不会向互联网发送探测请求。":
             "Determined from active interfaces and their IP addresses. The app sends no connectivity probe to the internet.",
-        "这是 Mac 当前网络接口的本机 IPv4 地址，不一定是路由器之外可见的公网 IP。":
-            "The local IPv4 address assigned to this Mac. It is not necessarily the public address visible beyond your router.",
-        "显示首个非链路本地 IPv6 地址。仅以 fe80 开头的本地链路地址不会在这里显示。":
-            "Shows the first non-link-local IPv6 address. Local fe80 addresses are omitted.",
         "根据活动的 utun 系统隧道接口统计。部分 Apple 系统服务也可能使用 utun，因此它不一定全部来自传统 VPN 软件。":
             "Counted from active utun tunnel interfaces. Some Apple services also use utun, so not every entry necessarily belongs to a conventional VPN app.",
         "SSID 等无线网络信息可能受 macOS 定位服务和隐私权限影响；协议、信道和速率以系统当前报告为准。":
@@ -895,7 +837,6 @@ private enum EnglishCopy {
         "仍在感应区": "Still in range",
         "已离开": "Exited",
         "未跟踪": "Untracked",
-        "发现 I/O 错误": "I/O errors detected",
         "未提供 SMART": "SMART unavailable",
         "存储设备": "Storage Device",
         "USB 设备": "USB Device",
@@ -932,15 +873,7 @@ private enum EnglishCopy {
             "Hidden sensors failed to start: the system /usr/bin/python3 requires Xcode Command Line Tools. Install python.org or Homebrew Python, then try again.",
 
         "数据边界": "Data & Privacy",
-        "传感器读数在本机处理。首次启用风扇控制时，macOS 会请求管理员授权并安装本地服务。退出应用后，服务会继续执行已应用的风扇设置。":
-            "Sensor readings are processed on this Mac. Enabling fan control asks for administrator approval to install a local service. The service keeps applying your fan settings after you quit the app.",
         "开源组件": "Open-Source Components",
-        "Apple SPU 读取基于 olvvier/apple-silicon-accelerometer 的逆向研究。":
-            "Apple SPU access builds on reverse-engineering work from olvvier/apple-silicon-accelerometer.",
-        "触控板结构与接口参考 Kyome22/OpenMultitouchSupport。":
-            "Trackpad structures and interfaces reference Kyome22/OpenMultitouchSupport.",
-        "SMC/HID 遥测由 dkorunic/iSMC 提供，按 GPL-3.0 分发。":
-            "SMC and HID telemetry is provided by dkorunic/iSMC under GPL-3.0.",
         "完整许可证位于应用包 Contents/Resources/Licenses。":
             "Full license texts are included in Contents/Resources/Licenses.",
         "这些接口未由 Apple 公开，系统更新后可能失效。":

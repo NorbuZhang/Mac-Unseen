@@ -6,5 +6,8 @@
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>ThrottleInterval</key><integer>30</integer>
-  <key>AssociatedBundleIdentifiers</key><array><string>com.norbu.MacUnseen</string></array>
+  <key>AssociatedBundleIdentifiers</key><array>
+    <string>com.norbu.MacUnseen</string>
+    <string>com.norbu.MacUnseen.Forma</string>
+  </array>
 </dict></plist>

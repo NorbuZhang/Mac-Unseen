@@ -1,8 +1,11 @@
 #!/usr/bin/python3
+# SPDX-FileCopyrightText: 2026 Xuanyu Zhang (Mac Unseen, https://github.com/NorbuZhang/Mac-Unseen)
+# Original Mac Unseen contributions under MPL-2.0. See Resources/Attributions.txt for upstream notices.
+
 """Read undocumented Apple SPU sensors and publish a local JSON snapshot.
 
 The helper is intentionally read-only. It enables reporting on AppleSPUHID
-drivers, listens for input reports, and invokes the bundled iSMC binary for
+drivers, listens for input reports, and invokes the iSMC-derived probe for
 thermal/electrical telemetry.
 
 Apple SPU access patterns and report layouts are adapted from
@@ -46,7 +49,7 @@ IOHID_REPORT_TYPE_FEATURE = 2
 ACTIVE_SNAPSHOT_INTERVAL = 0.1
 BATTERY_SNAPSHOT_INTERVAL = 0.5
 SNAPSHOT_HEARTBEAT_INTERVAL = 2.0
-ACTIVE_LOOP_INTERVAL = 0.05
+CONFIG_POLL_INTERVAL = 0.25
 LID_POLL_INTERVAL = 1.0 / 15.0
 LUX_POLL_INTERVAL = 1.0
 LUX_RETRY_INTERVAL = 5.0
@@ -61,7 +64,7 @@ CF_SINT64 = 4
 
 state_lock = threading.Lock()
 stop_event = threading.Event()
-motion_energy = collections.deque(maxlen=300)
+configuration_changed = threading.Condition()
 
 state = {
     "status": "starting",
@@ -81,7 +84,6 @@ state = {
     "motion": {
         "accelerometer": None,
         "gyroscope": None,
-        "orientation": None,
         "vibration": {
             "rms": 0.0,
             "peak": 0.0,
@@ -107,7 +109,6 @@ gyro_decimation = 0
 imu_decimation = RAW_SAMPLE_RATE // DEFAULT_SAMPLE_RATE
 imu_hardware_rate = RAW_SAMPLE_RATE
 app_active = True
-high_rate_active = False
 active_section = "overview"
 background_vibration_seconds = 0
 section_generation = 0
@@ -132,9 +133,11 @@ def append_error(message: str) -> None:
 
 
 def apply_configuration(configuration: dict) -> None:
-    global app_active, high_rate_active, active_section
+    global app_active, active_section
     global section_generation, imu_decimation
     global imu_hardware_rate, background_vibration_seconds
+    if not isinstance(configuration, dict):
+        return
     allowed_rates = (25, 50, 100, 200)
     requested = int(
         configuration.get("imuSampleRate", DEFAULT_SAMPLE_RATE)
@@ -142,71 +145,61 @@ def apply_configuration(configuration: dict) -> None:
     if requested not in allowed_rates:
         return
     interval = configuration.get("backgroundVibrationSeconds", 0)
-    background_vibration_seconds = interval if type(interval) is int and interval in (1, 2, 5, 10, 30, 60) else 0
-    next_app_active = bool(configuration.get("appActive", True))
-    next_section = str(configuration.get("activeSection", "overview"))
-    if not next_app_active:
-        next_section = "inactive"
-    if (
-        next_app_active != app_active
-        or next_section != active_section
-    ):
-        section_generation += 1
-    app_active = next_app_active
-    active_section = next_section
-    high_rate_active = bool(configuration.get("highRateActive", False))
-    effective_rate = (
-        requested
-        if app_active and high_rate_active and active_section == "motion"
-        else min(requested, 25)
-    )
-    imu_hardware_rate = max(MINIMUM_IMU_HARDWARE_RATE, effective_rate)
-    imu_decimation = max(
-        1,
-        round(imu_hardware_rate / effective_rate),
-    )
+    vibration = interval if type(interval) is int and interval in (1, 2, 5, 10, 30, 60) else 0
+    active = bool(configuration.get("appActive", True))
+    section = str(configuration.get("activeSection", "overview")) if active else "inactive"
+    high_rate = bool(configuration.get("highRateActive", False))
+    effective_rate = requested if high_rate and section == "motion" else 25
+    hardware_rate = max(MINIMUM_IMU_HARDWARE_RATE, effective_rate)
+
+    with configuration_changed:
+        changed = (active, section) != (app_active, active_section)
+        app_active, active_section = active, section
+        background_vibration_seconds = vibration
+        imu_hardware_rate = hardware_rate
+        imu_decimation = max(1, round(hardware_rate / effective_rate))
+        # Only changing pages should restart long-running work such as SMART.
+        if changed:
+            section_generation += 1
+            configuration_changed.notify_all()
 
 
-def load_configuration(path: str):
+def load_configuration(path: str, previous_mtime=None):
     try:
         modified_ns = os.stat(path).st_mtime_ns
-        with open(path, "r", encoding="utf-8") as stream:
-            apply_configuration(json.load(stream))
+        if modified_ns != previous_mtime:
+            with open(path, "r", encoding="utf-8") as stream:
+                apply_configuration(json.load(stream))
         return modified_ns
-    except (
-        FileNotFoundError,
-        ValueError,
-        TypeError,
-        json.JSONDecodeError,
-    ):
-        return None
+    except (OSError, ValueError, TypeError, OverflowError):
+        return previous_mtime
 
 
-def poll_configuration(path: str, last_modified_ns) -> None:
+def request_stop() -> None:
+    with configuration_changed:
+        stop_event.set()
+        configuration_changed.notify_all()
+    spu_ready_event.set()
+
+
+def poll_configuration(path: str, last_modified_ns, stop_path: str) -> None:
+    # One file watcher serves every collector and the snapshot publisher.
     while not stop_event.is_set():
-        try:
-            modified_ns = os.stat(path).st_mtime_ns
-            if modified_ns != last_modified_ns:
-                with open(path, "r", encoding="utf-8") as stream:
-                    apply_configuration(json.load(stream))
-                last_modified_ns = modified_ns
-        except (
-            FileNotFoundError,
-            ValueError,
-            TypeError,
-            json.JSONDecodeError,
-        ):
-            pass
-        stop_event.wait(0.25)
-
-
-def wait_for_configuration_change(timeout: float, generation: int) -> None:
-    deadline = time.monotonic() + timeout
-    while not stop_event.is_set() and section_generation == generation:
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
+        if os.path.exists(stop_path):
+            request_stop()
             return
-        stop_event.wait(min(0.25, remaining))
+        last_modified_ns = load_configuration(path, last_modified_ns)
+        stop_event.wait(CONFIG_POLL_INTERVAL)
+
+
+def wait_for_configuration_change(timeout: float | None, generation: int) -> None:
+    # Checking the generation under the same lock as notify_all avoids a lost
+    # wake-up when a command finishes just as the user switches pages.
+    with configuration_changed:
+        configuration_changed.wait_for(
+            lambda: stop_event.is_set() or section_generation != generation,
+            timeout,
+        )
 
 
 def set_collector_error(name: str, message) -> None:
@@ -231,8 +224,9 @@ def mark_spu_opened(name: str) -> None:
 
 def mark_spu_report(name: str) -> None:
     with spu_sensor_lock:
-        spu_reported_capabilities.add(name)
-    set_capability(name, "available")
+        if name not in spu_reported_capabilities:
+            spu_reported_capabilities.add(name)
+            set_capability(name, "available")
 
 
 def expire_missing_spu_reports(capabilities) -> None:
@@ -243,8 +237,8 @@ def expire_missing_spu_reports(capabilities) -> None:
             if capability in spu_opened_capabilities
             and capability not in spu_reported_capabilities
         ]
-    for capability in missing:
-        set_capability(capability, "unsupported")
+        for capability in missing:
+            set_capability(capability, "unsupported")
 
 
 def is_known_fanless_model() -> bool:
@@ -300,7 +294,22 @@ def snapshot_for_section(section: str) -> dict:
         "errors": list(state["errors"]),
     }
     if section == "motion":
-        snapshot["motion"] = copy.deepcopy(state["motion"])
+        motion = copy.deepcopy(state["motion"])
+        # Estimate tilt once per published frame, not on every 25–200 Hz report.
+        # A background vibration sample contains only a timestamp.
+        accel = motion["accelerometer"]
+        motion["orientation"] = None
+        if accel and all(axis in accel for axis in ("x", "y", "z")):
+            x, y, z = accel["x"], accel["y"], accel["z"]
+            # At rest gravity points down (-Z). Right edge down is positive
+            # roll about Y. Hinge up is positive pitch about X.
+            if x or y or z:
+                motion["orientation"] = {
+                    "roll": math.degrees(math.atan2(x, -z)) if x or z else 0.0,
+                    "pitch": math.degrees(math.atan2(-y, math.hypot(x, z))),
+                    "yaw": yaw_degrees,
+                }
+        snapshot["motion"] = motion
     elif section == "environment":
         snapshot["environment"] = copy.deepcopy(state["environment"])
     elif section == "storage":
@@ -328,6 +337,22 @@ def snapshot_for_section(section: str) -> dict:
                 "vibration": {"rms": state["motion"]["vibration"]["rms"]},
             }
     return snapshot
+
+
+def complete_fan_count(values: dict) -> int | None:
+    """Accept zero fans and stopped fans, but retry incomplete legacy readings."""
+    entry = values.get("Fan Count")
+    if not isinstance(entry, dict) or entry.get("type") != "probe":
+        return None
+    count = entry.get("quantity")
+    if type(count) not in (int, float) or not 0 <= count <= 32 or int(count) != count:
+        return None
+    for index in range(1, int(count) + 1):
+        speed = values.get(f"Fan {index} Current Speed")
+        rpm = speed.get("quantity") if isinstance(speed, dict) else None
+        if type(rpm) not in (int, float) or not math.isfinite(rpm) or rpm < 0:
+            return None
+    return int(count)
 
 
 def read_fan_speeds(fan_probe_path: str) -> tuple[int, dict]:
@@ -435,7 +460,7 @@ def poll_live_power(power_probe_path: str, ismc_path: str) -> None:
     while not stop_event.is_set():
         generation = section_generation
         if not app_active or active_section != "battery":
-            wait_for_configuration_change(0.25, generation)
+            wait_for_configuration_change(None, generation)
             continue
 
         values = {}
@@ -484,8 +509,8 @@ def poll_live_power(power_probe_path: str, ismc_path: str) -> None:
 
 def poll_ismc(ismc_path: str, fan_probe_path: str) -> None:
     while not stop_event.is_set():
-        section = active_section
         generation = section_generation
+        section = active_section
         collector = None
         command = None
         if app_active and section == "overview":
@@ -498,7 +523,7 @@ def poll_ismc(ismc_path: str, fan_probe_path: str) -> None:
             collector = "temperature"
             command = "temp"
         if command is None:
-            wait_for_configuration_change(0.25, generation)
+            wait_for_configuration_change(None, generation)
             continue
 
         try:
@@ -521,24 +546,24 @@ def poll_ismc(ismc_path: str, fan_probe_path: str) -> None:
             hardware_absent = False
             if section_name == "Fans":
                 try:
-                    fan_count, live_speeds = read_fan_speeds(fan_probe_path)
+                    fan_count = complete_fan_count(values)
+                    if fan_count is None:
+                        fan_count, live_speeds = read_fan_speeds(fan_probe_path)
+                        values["Fan Count"] = {
+                            "key": "FNum",
+                            "type": "probe",
+                            "value": str(fan_count),
+                            "quantity": fan_count,
+                            "unit": "",
+                        }
+                        values.update(live_speeds)
+                        if fan_count > 0 and not live_speeds:
+                            collector_error = "Fan speed keys are present but returned no readings"
                     hardware_absent = fan_count == 0
-                    values["Fan Count"] = {
-                        "key": "FNum",
-                        "type": "probe",
-                        "value": str(fan_count),
-                        "quantity": fan_count,
-                        "unit": "",
-                    }
-                    values.update(live_speeds)
                     set_capability(
                         "fans",
                         "unsupported" if fan_count == 0 else "available",
                     )
-                    if fan_count > 0 and not live_speeds:
-                        collector_error = (
-                            "Fan speed keys are present but returned no readings"
-                        )
                 except Exception as exc:
                     if is_known_fanless_model():
                         hardware_absent = True
@@ -569,19 +594,11 @@ def poll_ismc(ismc_path: str, fan_probe_path: str) -> None:
                 telemetry = state.setdefault("ismc", {})
                 if section_name == "Fans":
                     existing = telemetry.get("Fans", {})
-                    static_values = {
-                        name: entry
-                        for name, entry in existing.items()
-                        if name == "Fan Count"
-                        or name.endswith(
-                            (
-                                "Minimal Speed",
-                                "Maximum Speed",
-                                "Safe Speed",
-                            )
-                        )
-                    }
-                    values.update(static_values)
+                    count = metric_quantity(values.get("Fan Count"))
+                    if count and count == metric_quantity(existing.get("Fan Count")):
+                        for name, entry in existing.items():
+                            if name.endswith(("Minimal Speed", "Maximum Speed", "Safe Speed")):
+                                values.setdefault(name, entry)
                 telemetry[section_name] = values
                 state["collectorTimestamps"][collector] = time.time()
             set_collector_error(collector, collector_error)
@@ -631,10 +648,10 @@ def poll_environment_lux() -> None:
         registry_service = find_lux_registry_service(iokit)
 
         while not stop_event.is_set():
-            if not app_active or active_section != "environment":
-                stop_event.wait(0.25)
-                continue
             generation = section_generation
+            if not app_active or active_section != "environment":
+                wait_for_configuration_change(None, generation)
+                continue
             lux = None
             try:
                 lux = read_registry_lux(
@@ -716,10 +733,10 @@ def smart_number(value):
 
 def poll_storage_smart(smartctl_path: str) -> None:
     while not stop_event.is_set():
-        if not app_active or active_section != "storage":
-            stop_event.wait(0.25)
-            continue
         generation = section_generation
+        if not app_active or active_section != "storage":
+            wait_for_configuration_change(None, generation)
+            continue
         try:
             process = subprocess.run(
                 [smartctl_path, "-a", "-j", "/dev/disk0"],
@@ -955,13 +972,14 @@ def read_registry_lux(iokit, core_foundation, service, cf_string):
     return float(raw.value) if ok else None
 
 
+def spu_settings():
+    return imu_hardware_rate, app_active and active_section == "environment"
+
+
 def configure_spu_drivers(
-    iokit,
-    core_foundation,
-    cf_string,
-    cf_number32,
-    property_integer,
+    iokit, core_foundation, cf_string, cf_number32, property_integer, settings
 ) -> None:
+    hardware_rate, environment = settings
     matching = iokit.IOServiceMatching(b"AppleSPUHIDDriver")
     iterator = ctypes.c_uint()
     iokit.IOServiceGetMatchingServices(0, matching, ctypes.byref(iterator))
@@ -975,11 +993,11 @@ def configure_spu_drivers(
             (PAGE_VENDOR, USAGE_ACCEL),
             (PAGE_VENDOR, USAGE_GYRO),
         ):
-            report_interval = round(1_000_000 / imu_hardware_rate)
+            report_interval = round(1_000_000 / hardware_rate)
         elif (usage_page, usage) == (PAGE_VENDOR, USAGE_ALS):
             report_interval = (
                 REPORT_INTERVAL_US
-                if app_active and active_section == "environment"
+                if environment
                 else round(1_000_000 / MINIMUM_IMU_HARDWARE_RATE)
             )
         else:
@@ -1035,6 +1053,8 @@ def poll_lid_angle() -> None:
                 break
             iokit.IOObjectRelease(service)
 
+        if iterator.value:
+            iokit.IOObjectRelease(iterator.value)
         if device is None:
             set_capability("lidAngle", "unsupported")
             return
@@ -1044,8 +1064,9 @@ def poll_lid_angle() -> None:
 
         report = (ctypes.c_uint8 * 8)()
         while not stop_event.is_set():
+            generation = section_generation
             if not app_active or active_section != "environment":
-                stop_event.wait(0.25)
+                wait_for_configuration_change(None, generation)
                 continue
             length = ctypes.c_long(len(report))
             result = iokit.IOHIDDeviceGetReport(
@@ -1062,19 +1083,53 @@ def poll_lid_angle() -> None:
                         state["environment"]["lidAngle"] = float(angle)
                         state["collectorTimestamps"]["lidAngle"] = time.time()
                     mark_spu_report("lidAngle")
-            stop_event.wait(LID_POLL_INTERVAL)
+            wait_for_configuration_change(LID_POLL_INTERVAL, generation)
     except Exception as exc:
         set_capability("lidAngle", "unreadable")
         set_collector_error("lidAngle", f"Lid angle unavailable: {exc}")
     finally:
         if device is not None and iokit is not None:
             iokit.IOHIDDeviceClose(device, 0)
+            _core_foundation.CFRelease(device)
+
+
+class VibrationWindow:
+    """Rolling RMS and peak over the same 300 accepted accelerometer samples."""
+
+    def __init__(self, capacity=300):
+        self.samples = collections.deque(maxlen=capacity)
+        self.peaks = collections.deque()
+        self.total = 0.0
+        self.until_rebase = capacity
+
+    def append(self, value: float) -> tuple[float, float]:
+        if len(self.samples) == self.samples.maxlen:
+            expired = self.samples[0]
+            self.total -= expired * expired
+            if expired == self.peaks[0]:
+                self.peaks.popleft()
+        self.samples.append(value)
+        self.total += value * value
+        # A newer, larger sample outlives all smaller candidates it replaces.
+        while self.peaks and self.peaks[-1] < value:
+            self.peaks.pop()
+        self.peaks.append(value)
+        self.until_rebase -= 1
+        if not self.until_rebase or not self.peaks[0]:
+            # Bound floating-point drift to one window, including long sessions.
+            self.total = math.fsum(x * x for x in self.samples) if self.peaks[0] else 0.0
+            self.until_rebase = self.samples.maxlen
+        return math.sqrt(max(0.0, self.total) / len(self.samples)), self.peaks[0]
+
+
+def imu_vector(report):
+    """Both SPU reports store signed Q16 X, Y, Z in the same order."""
+    x, y, z = struct.unpack_from("<iii", report, IMU_DATA_OFFSET)
+    return x / Q16_SCALE, y / Q16_SCALE, z / Q16_SCALE
 
 
 def register_sensors():
-    global accel_decimation, gyro_decimation, sample_counter
-    global sample_window_start, last_gyro_time, yaw_degrees
-
+    vibration_window = VibrationWindow()
     (
         iokit,
         core_foundation,
@@ -1113,21 +1168,15 @@ def register_sensors():
             return
         accel_decimation = 0
 
-        data = ctypes.string_at(report, length)
-        x, y, z = struct.unpack_from("<iii", data, IMU_DATA_OFFSET)
-        x /= Q16_SCALE
-        y /= Q16_SCALE
-        z /= Q16_SCALE
+        x, y, z = imu_vector(ctypes.string_at(report, length))
         magnitude = math.sqrt(x * x + y * y + z * z)
         dynamic = abs(magnitude - 1.0)
-        motion_energy.append(dynamic)
+        rms, peak = vibration_window.append(dynamic)
         if not foreground:
             # Only the RMS chart is enabled. Skip orientation and gyroscope work.
             with state_lock:
                 state["motion"]["accelerometer"] = {"timestamp": timestamp * mach_to_seconds}
-                state["motion"]["vibration"]["rms"] = math.sqrt(
-                    sum(value * value for value in motion_energy) / len(motion_energy)
-                )
+                state["motion"]["vibration"]["rms"] = rms
             return
 
         now = time.monotonic()
@@ -1139,14 +1188,6 @@ def register_sensors():
             sample_counter = 0
             sample_window_start = now
 
-        roll = math.degrees(math.atan2(y, z))
-        pitch = math.degrees(math.atan2(-x, math.sqrt(y * y + z * z)))
-        rms = math.sqrt(
-            sum(value * value for value in motion_energy)
-            / len(motion_energy)
-        )
-        peak = max(motion_energy, default=0.0)
-
         with state_lock:
             state["motion"]["accelerometer"] = {
                 "x": x,
@@ -1154,11 +1195,6 @@ def register_sensors():
                 "z": z,
                 "magnitude": magnitude,
                 "timestamp": timestamp * mach_to_seconds,
-            }
-            state["motion"]["orientation"] = {
-                "roll": roll,
-                "pitch": pitch,
-                "yaw": yaw_degrees,
             }
             vibration = state["motion"]["vibration"]
             vibration["rms"] = rms
@@ -1181,18 +1217,13 @@ def register_sensors():
             return
         gyro_decimation = 0
 
-        data = ctypes.string_at(report, length)
-        x, y, z = struct.unpack_from("<iii", data, IMU_DATA_OFFSET)
-        x /= Q16_SCALE
-        y /= Q16_SCALE
-        z /= Q16_SCALE
+        x, y, z = imu_vector(ctypes.string_at(report, length))
         report_time = timestamp * mach_to_seconds
-        if last_gyro_time is not None:
-            delta = max(0.0, min(0.1, report_time - last_gyro_time))
-            yaw_degrees = (yaw_degrees + z * delta + 180.0) % 360.0 - 180.0
-        last_gyro_time = report_time
-
         with state_lock:
+            if last_gyro_time is not None:
+                delta = max(0.0, min(0.1, report_time - last_gyro_time))
+                yaw_degrees = (yaw_degrees + z * delta + 180.0) % 360.0 - 180.0
+            last_gyro_time = report_time
             state["motion"]["gyroscope"] = {
                 "x": x,
                 "y": y,
@@ -1200,9 +1231,6 @@ def register_sensors():
                 "magnitude": math.sqrt(x * x + y * y + z * z),
                 "timestamp": report_time,
             }
-            orientation = state["motion"].get("orientation")
-            if orientation:
-                orientation["yaw"] = yaw_degrees
         mark_spu_report("gyroscope")
 
     def on_ambient_light(
@@ -1230,12 +1258,9 @@ def register_sensors():
     }
     callback_roots.extend(callbacks.values())
 
+    initial_settings = spu_settings()
     configure_spu_drivers(
-        iokit,
-        core_foundation,
-        cf_string,
-        cf_number32,
-        property_integer,
+        iokit, core_foundation, cf_string, cf_number32, property_integer, initial_settings
     )
 
     capability_names = {
@@ -1279,50 +1304,43 @@ def register_sensors():
                 set_capability(capability, "unreadable")
         iokit.IOObjectRelease(service)
 
+    if iterator.value:
+        iokit.IOObjectRelease(iterator.value)
     callback_roots.extend(opened)
     for capability in capability_names.values():
         if capability not in seen:
             set_capability(capability, "unsupported")
 
+    if not opened:
+        return None
     return (
-        iokit,
-        core_foundation,
-        run_loop_mode,
-        cf_string,
-        cf_number32,
-        property_integer,
+        iokit, core_foundation, run_loop_mode, cf_string, cf_number32,
+        property_integer, initial_settings,
     )
 
 
 def run_spu_loop() -> None:
     try:
-        (
-            iokit,
-            core_foundation,
-            run_loop_mode,
-            cf_string,
-            cf_number32,
-            property_integer,
-        ) = register_sensors()
+        sensors = register_sensors()
         spu_ready_event.set()
-        last_driver_configuration = None
+        if sensors is None:
+            # A run loop without any registered devices returns immediately.
+            return
+        (
+            iokit, core_foundation, run_loop_mode, cf_string, cf_number32,
+            property_integer, last_settings,
+        ) = sensors
         while not stop_event.is_set():
-            driver_configuration = (
-                app_active,
-                active_section,
-                imu_hardware_rate,
-            )
-            if driver_configuration != last_driver_configuration:
+            settings = spu_settings()
+            if settings != last_settings:
                 configure_spu_drivers(
-                    iokit,
-                    core_foundation,
-                    cf_string,
-                    cf_number32,
-                    property_integer,
+                    iokit, core_foundation, cf_string, cf_number32, property_integer, settings
                 )
-                last_driver_configuration = driver_configuration
+                last_settings = settings
+            # HID callbacks run as reports arrive, independently of the timeout.
+            interactive = active_section in ("motion", "environment")
             core_foundation.CFRunLoopRunInMode(
-                run_loop_mode, 0.05, False
+                run_loop_mode, 0.05 if interactive else CONFIG_POLL_INTERVAL, False
             )
     except Exception as exc:
         append_error(f"SPU initialization failed: {exc}")
@@ -1351,32 +1369,61 @@ def monitor_spu_startup(timeout: float = 12.0) -> None:
 
 
 def monitor_spu_reports(timeout: float = SPU_FIRST_REPORT_TIMEOUT) -> None:
-    watched_section = None
-    section_started = None
     section_capabilities = {
         "motion": ("accelerometer", "gyroscope"),
         "environment": ("spectral", "lidAngle"),
     }
-
+    spu_ready_event.wait()
     while not stop_event.is_set():
-        section = active_section if app_active else None
-        if section not in section_capabilities:
-            watched_section = None
-            section_started = None
-        elif section != watched_section:
-            watched_section = section
-            section_started = time.monotonic()
-        elif (
-            section_started is not None
-            and time.monotonic() - section_started >= timeout
-        ):
-            expire_missing_spu_reports(section_capabilities[section])
-        stop_event.wait(0.25)
+        generation = section_generation
+        capabilities = section_capabilities.get(active_section)
+        if capabilities:
+            wait_for_configuration_change(timeout, generation)
+            if generation != section_generation or stop_event.is_set():
+                continue
+            expire_missing_spu_reports(capabilities)
+        wait_for_configuration_change(None, generation)
 
 
 def handle_signal(signum, frame):
     del signum, frame
-    stop_event.set()
+    request_stop()
+
+
+def snapshot_interval() -> float:
+    if active_section in ("motion", "environment"):
+        return ACTIVE_SNAPSHOT_INTERVAL
+    if active_section == "battery":
+        return BATTERY_SNAPSHOT_INTERVAL
+    if active_section in ("overview", "temperature", "fans") or background_vibration_seconds == 1:
+        return 1.0
+    return SNAPSHOT_HEARTBEAT_INTERVAL
+
+
+def publish_snapshots(output: str) -> None:
+    last_write = 0.0
+    last_payload = None
+    previous_generation = None
+    while not stop_event.is_set():
+        generation = section_generation
+        interval = snapshot_interval()
+        if generation != previous_generation:
+            # Let probes populate the first snapshot after a page switch.
+            interval = min(interval, CONFIG_POLL_INTERVAL)
+            previous_generation = generation
+        wait_for_configuration_change(interval, generation)
+        if stop_event.is_set() or generation != section_generation:
+            continue
+        now = time.monotonic()
+        with state_lock:
+            state["timestamp"] = time.time()
+            snapshot = snapshot_for_section(active_section)
+        comparable = dict(snapshot)
+        comparable.pop("timestamp", None)
+        if comparable != last_payload or now - last_write >= SNAPSHOT_HEARTBEAT_INTERVAL:
+            atomic_write_json(output, snapshot)
+            last_payload = comparable
+            last_write = now
 
 
 def main() -> int:
@@ -1403,91 +1450,24 @@ def main() -> int:
     signal.signal(signal.SIGINT, handle_signal)
     initial_config_mtime = load_configuration(args.config)
 
-    telemetry_thread = threading.Thread(
-        target=poll_ismc,
-        args=(args.ismc, args.fan_probe),
-        daemon=True,
+    workers = (
+        (poll_configuration, (args.config, initial_config_mtime, args.stop)),
+        (poll_ismc, (args.ismc, args.fan_probe)),
+        (poll_live_power, (args.power_probe, args.ismc)),
+        (poll_environment_lux, ()),
+        (poll_storage_smart, (args.smartctl,)),
+        (poll_lid_angle, ()),
+        (run_spu_loop, ()),
+        (monitor_spu_startup, ()),
+        (monitor_spu_reports, ()),
     )
-    telemetry_thread.start()
-    live_power_thread = threading.Thread(
-        target=poll_live_power,
-        args=(args.power_probe, args.ismc),
-        daemon=True,
-    )
-    live_power_thread.start()
-    environment_thread = threading.Thread(
-        target=poll_environment_lux, daemon=True
-    )
-    environment_thread.start()
-    configuration_thread = threading.Thread(
-        target=poll_configuration,
-        args=(args.config, initial_config_mtime),
-        daemon=True,
-    )
-    configuration_thread.start()
-    smart_thread = threading.Thread(
-        target=poll_storage_smart, args=(args.smartctl,), daemon=True
-    )
-    smart_thread.start()
-    lid_thread = threading.Thread(target=poll_lid_angle, daemon=True)
-    lid_thread.start()
-    spu_thread = threading.Thread(target=run_spu_loop, daemon=True)
-    spu_thread.start()
-    spu_monitor_thread = threading.Thread(
-        target=monitor_spu_startup,
-        daemon=True,
-    )
-    spu_monitor_thread.start()
-    spu_report_monitor_thread = threading.Thread(
-        target=monitor_spu_reports,
-        daemon=True,
-    )
-    spu_report_monitor_thread.start()
+    for target, arguments in workers:
+        threading.Thread(target=target, args=arguments, daemon=True).start()
 
     with state_lock:
         state["status"] = "running"
 
-    last_write = 0.0
-    last_written_payload = None
-    while not stop_event.is_set():
-        if os.path.exists(args.stop):
-            stop_event.set()
-            break
-        loop_interval = (
-            ACTIVE_LOOP_INTERVAL
-            if app_active and active_section in ("motion", "environment")
-            else 0.25
-        )
-        stop_event.wait(loop_interval)
-        now = time.monotonic()
-        if not app_active:
-            write_interval = 2.0
-        elif active_section in ("motion", "environment"):
-            write_interval = ACTIVE_SNAPSHOT_INTERVAL
-        elif active_section == "battery":
-            write_interval = BATTERY_SNAPSHOT_INTERVAL
-        elif active_section in ("overview", "temperature", "fans"):
-            write_interval = 1.0
-        elif active_section == "storage":
-            write_interval = 2.0
-        else:
-            write_interval = 2.0
-        if background_vibration_seconds:
-            write_interval = min(write_interval, background_vibration_seconds)
-        if now - last_write >= write_interval:
-            with state_lock:
-                state["timestamp"] = time.time()
-                snapshot = snapshot_for_section(active_section)
-            comparable_payload = dict(snapshot)
-            comparable_payload.pop("timestamp", None)
-            if (
-                comparable_payload != last_written_payload
-                or now - last_write >= SNAPSHOT_HEARTBEAT_INTERVAL
-            ):
-                atomic_write_json(args.output, snapshot)
-                last_written_payload = comparable_payload
-                last_write = now
-
+    publish_snapshots(args.output)
     with state_lock:
         state["status"] = "stopped"
         state["timestamp"] = time.time()

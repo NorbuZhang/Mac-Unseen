@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Xuanyu Zhang (Mac Unseen, https://github.com/NorbuZhang/Mac-Unseen)
+// SPDX-License-Identifier: MPL-2.0
+
 import XCTest
 import Darwin
 import SystemMonitorBridge
@@ -73,7 +76,7 @@ final class MonitoringTests: XCTestCase {
     func testNativeProcessTimeMatchesIndependentGetrusageClock() throws {
         func nativeTime() throws -> Double {
             var pointer: UnsafeMutablePointer<MUProcessSample>?
-            let count = MUCopyProcessSamples(&pointer)
+            let count = MUCopyProcessSamples(&pointer, 1, 1)
             defer { MUFreeProcessSamples(pointer) }
             let buffer = UnsafeBufferPointer(start: pointer, count: max(0, Int(count)))
             let sample = try XCTUnwrap(buffer.first { $0.pid == getpid() && $0.has_usage != 0 })
@@ -125,7 +128,7 @@ final class MonitoringTests: XCTestCase {
         }
         XCTAssertEqual(MonitoringRefreshPolicy.interval(for: .performance, active: true), 1)
         XCTAssertEqual(MonitoringRefreshPolicy.interval(for: .processes, active: true), 2)
-        XCTAssertEqual(MonitoringRefreshPolicy.interval(for: .systemInfo, active: true), 5)
+        XCTAssertEqual(MonitoringRefreshPolicy.interval(for: .systemInfo, active: true), 1)
         for section in [DashboardSection.ports, .battery, .motion, .about, .support] {
             XCTAssertNil(MonitoringRefreshPolicy.interval(for: section, active: true))
         }
@@ -294,7 +297,39 @@ final class MonitoringTests: XCTestCase {
         XCTAssertGreaterThan(runtime.processCount ?? 0, 0)
         XCTAssertEqual(runtime.loads.count, 3)
         XCTAssertTrue(runtime.loads.allSatisfy { $0 >= 0 && $0.isFinite })
-        XCTAssertEqual(runtime.uptime, ProcessInfo.processInfo.systemUptime, accuracy: 2)
+        XCTAssertEqual(runtime.uptime, SystemReader.timeSinceBoot, accuracy: 1)
         XCTAssertNotNil(runtime.sampledAt)
+        if let boot = SystemIdentityReader.read().bootTime, let sampled = runtime.sampledAt {
+            XCTAssertEqual(runtime.uptime, sampled.timeIntervalSince(boot), accuracy: 2)
+        }
+    }
+
+    @MainActor func testVisibleRuntimeTicksEverySecondAndStopsWhenCovered() async throws {
+        let key = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: key))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(key)
+        let store = SensorStore(defaults: defaults, sensorDirectory: directory, probeDirectory: nil)
+        defer {
+            store.stop()
+            defaults.removePersistentDomain(forName: key)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        store.selectedSection = .systemInfo
+        store.setDashboardState(visible: true, active: false)
+        var ticks: [SystemRuntime] = []
+        let subscription = store.$systemRuntime.sink { if $0.sampledAt != nil { ticks.append($0) } }
+        defer { subscription.cancel() }
+        try await Task.sleep(for: .milliseconds(2400))
+        XCTAssertGreaterThanOrEqual(ticks.count, 3)
+        for (a, b) in zip(ticks, ticks.dropFirst()) {
+            XCTAssertEqual(b.uptime - a.uptime, 1, accuracy: 0.4)
+        }
+        store.setWindowVisible(false)
+        let last = store.systemRuntime
+        try await Task.sleep(for: .milliseconds(1200))
+        XCTAssertEqual(store.systemRuntime, last)
+        store.setWindowVisible(true)
+        try await Task.sleep(for: .milliseconds(350))
+        XCTAssertGreaterThan(store.systemRuntime.uptime, last.uptime)
     }
 }

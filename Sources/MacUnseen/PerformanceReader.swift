@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Xuanyu Zhang (Mac Unseen, https://github.com/NorbuZhang/Mac-Unseen)
+// SPDX-License-Identifier: MPL-2.0
+
 import Darwin
 import Foundation
 import IOKit
@@ -19,6 +22,8 @@ actor PerformanceReader {
     private var previousSwap: SwapCounters?
     private var previousProcessSwap: SwapCounters?
     private var previousProcessTime: TimeInterval?
+    private var processInstant: ContinuousClock.Instant?
+    private var processNetwork = ProcessNetworkHistory()
     private var appMetadata: [String: ProcessApplication] = [:]
 
     func sample(including metrics: Set<PerformanceMetric> = Set(PerformanceMetric.allCases),
@@ -62,21 +67,42 @@ actor PerformanceReader {
         return value
     }
 
-    func sampleProcesses() -> ProcessSnapshot {
+    /// The dashboard always supplies its tab. A nil mode exercises all
+    /// native counters together without starting any external tool.
+    func sampleProcesses(mode: ProcessMode? = nil, resetNetwork: Bool = false) async -> ProcessSnapshot {
+        guard !Task.isCancelled else { return ProcessSnapshot() }
+        if let last = processInstant {
+            // Coalesce rapid tab switches rather than comparing tiny intervals.
+            do { try await Task.sleep(until: last + .milliseconds(150), clock: .continuous) }
+            catch { return ProcessSnapshot() }
+        }
+        guard !Task.isCancelled else { return ProcessSnapshot() }
+        if resetNetwork { processNetwork = ProcessNetworkHistory() }
+        let network: ProcessNetworkSample?
+        if mode == .network, processNetwork.canRead {
+            network = await ProcessNetworkSample.read()
+        } else { network = nil }
+        guard !Task.isCancelled else { return ProcessSnapshot() }
+
+        let instant = ContinuousClock.now
         let now = ProcessInfo.processInfo.systemUptime
-        let elapsed = previousProcessTime.map { now - $0 } ?? 0
+        let gap = processInstant.map { instant - $0 > .seconds(10) } ?? true
+        let elapsed = gap ? 0 : previousProcessTime.map { now - $0 } ?? 0
         var pointer: UnsafeMutablePointer<MUProcessSample>?
-        let count = MUCopyProcessSamples(&pointer)
+        let details = mode == nil || mode == .cpu || mode == .memory
+        let count = MUCopyProcessSamples(&pointer, details ? 1 : 0, mode == nil || mode == .swap ? 1 : 0)
         guard count >= 0, let pointer else {
             previousProcesses = [:]; previousProcessTime = nil; previousProcessSwap = nil
+            processNetwork = ProcessNetworkHistory()
             return ProcessSnapshot(sampledAt: Date(), failed: true)
         }
         defer { MUFreeProcessSamples(pointer) }
         var memory = Self.memory()
         memory.calculateSwapRates(since: previousProcessSwap, elapsed: elapsed)
         previousProcessSwap = memory.swapCounters
-        let gpuClients = ProcessGPU.read()
+        let gpuClients = mode == nil || mode == .overview || mode == .gpu ? ProcessGPU.read() : [:]
         var next: [ProcessIdentity: ProcessCounters] = [:]
+        next.reserveCapacity(Int(count))
         // The native bridge always terminates the path; reuse one scratch buffer.
         var pathBuffer = [CChar](repeating: 0, count: 4096)
         var liveApplications: Set<String> = []
@@ -119,14 +145,21 @@ actor PerformanceReader {
         rows = ProcessApplication.inheritingOwners(rows)
         appMetadata = appMetadata.filter { liveApplications.contains($0.key) }
         previousProcesses = next; previousProcessTime = now
-        return ProcessSnapshot(rows: rows, memory: memory, sampledAt: Date())
+        processInstant = instant
+        var networkStatus: ProcessNetworkStatus = .idle
+        if mode == .network {
+            networkStatus = processNetwork.apply(network, to: &rows)
+        } else {
+            processNetwork = ProcessNetworkHistory()
+        }
+        return ProcessSnapshot(rows: rows, memory: memory, sampledAt: Date(), networkStatus: networkStatus)
     }
 
     func sampleSystemRuntime() -> SystemRuntime {
         var loads = [Double](repeating: 0, count: 3)
         if getloadavg(&loads, 3) != 3 { loads = [] }
         let count = MUProcessCount()
-        return SystemRuntime(uptime: ProcessInfo.processInfo.systemUptime, loads: loads,
+        return SystemRuntime(uptime: SystemReader.timeSinceBoot, loads: loads,
                              processCount: count >= 0 ? Int(count) : nil, sampledAt: Date())
     }
 
@@ -251,7 +284,7 @@ enum SystemIdentityReader {
     static func read() -> SystemIdentity {
         var boot = timeval()
         var size = MemoryLayout<timeval>.size
-        let bootTime = sysctlbyname("kern.boottime", &boot, &size, nil, 0) == 0 ? Date(timeIntervalSince1970: Double(boot.tv_sec)) : nil
+        let bootTime = sysctlbyname("kern.boottime", &boot, &size, nil, 0) == 0 ? Date(timeIntervalSince1970: Double(boot.tv_sec) + Double(boot.tv_usec) / 1_000_000) : nil
         var coreGroups: [CPUCoreGroup] = []
         for index in 0..<(integer("hw.nperflevels") ?? 0) {
             if let name = string("hw.perflevel\(index).name"),

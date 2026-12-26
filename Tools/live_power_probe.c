@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Xuanyu Zhang (Mac Unseen, https://github.com/NorbuZhang/Mac-Unseen)
+
 /*
  * Read-only Apple SMC live power probe for Mac Unseen.
  * Copyright (C) 2026 Mac Unseen contributors.
@@ -7,74 +9,8 @@
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
-#include <math.h>
-#include <stdint.h>
 #include <stdio.h>
-#include <string.h>
-
-#include "smc.h"
-
-static uint32_t read_big_endian_uint(const UInt8 *bytes, UInt32 size) {
-    uint32_t value = 0;
-    if (size > 4) {
-        size = 4;
-    }
-    for (UInt32 index = 0; index < size; ++index) {
-        value = (value << 8) | bytes[index];
-    }
-    return value;
-}
-
-static int fixed_fraction_bits(char digit) {
-    if (digit >= '0' && digit <= '9') {
-        return digit - '0';
-    }
-    if (digit >= 'a' && digit <= 'f') {
-        return digit - 'a' + 10;
-    }
-    return -1;
-}
-
-static int decode_value(const SMCVal_t *value, double *decoded) {
-    if (strncmp(value->dataType, SMC_TYPE_FLT, 3) == 0
-        && value->dataSize >= 4) {
-        uint32_t bits = (uint32_t)value->bytes[0]
-            | ((uint32_t)value->bytes[1] << 8)
-            | ((uint32_t)value->bytes[2] << 16)
-            | ((uint32_t)value->bytes[3] << 24);
-        float number;
-        memcpy(&number, &bits, sizeof(number));
-        if (!isfinite(number)) {
-            return 0;
-        }
-        *decoded = (double)number;
-        return 1;
-    }
-
-    if ((strncmp(value->dataType, "fp", 2) == 0
-            || strncmp(value->dataType, "sp", 2) == 0)
-        && value->dataSize >= 2) {
-        int fraction_bits = fixed_fraction_bits(value->dataType[3]);
-        if (fraction_bits < 0) {
-            return 0;
-        }
-        uint16_t raw = (uint16_t)read_big_endian_uint(value->bytes, 2);
-        double divisor = (double)(1u << fraction_bits);
-        *decoded = value->dataType[0] == 's'
-            ? (double)(int16_t)raw / divisor
-            : (double)raw / divisor;
-        return 1;
-    }
-
-    if (strncmp(value->dataType, SMC_TYPE_UI8, 3) == 0
-        || strncmp(value->dataType, SMC_TYPE_UI16, 4) == 0
-        || strncmp(value->dataType, SMC_TYPE_UI32, 4) == 0) {
-        *decoded = read_big_endian_uint(value->bytes, value->dataSize);
-        return 1;
-    }
-
-    return 0;
-}
+#include "probe_value.h"
 
 static int read_key(
     io_connect_t connection,

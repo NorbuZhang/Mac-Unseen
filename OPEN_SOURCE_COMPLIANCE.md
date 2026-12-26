@@ -1,32 +1,20 @@
 # Mac Unseen Open-Source Compliance Audit
 
-Audit date: 2026-06-11
+Updated for the Mac Unseen build in December 2026. This file records build inputs
+and packaging checks. Review the actual artifacts and licenses before distribution.
 
-This is an engineering license audit, not legal advice. Commercial release
-should be reviewed by qualified counsel, especially if the product will be
-sold through a store or under restrictive end-user terms.
-
-## Executive conclusion
-
-Commercial use and charging money are allowed by every identified
-open-source license. They are not all permissive licenses:
-
-- MIT, BSD-3-Clause and Apache-2.0 components may be used in a proprietary
-  commercial application when their notices and license conditions are kept.
-- GPL components may also be sold, but the GPL-covered programs and modified
-  versions must remain GPL, recipients must receive the applicable license,
-  and complete corresponding source must be provided by an allowed method.
-- The Swift application currently communicates with GPL tools through
-  command-line arguments, files, and JSON output. This supports treating the
-  distribution as an aggregate of separate programs, but that classification
-  is fact-sensitive and is not a legal guarantee.
-- The current direct-download package should not be distributed as a binary
-  release until a complete iSMC corresponding-source
-  package, including the runtime Go modules used to build its binary, is
-  distributed from the same release location or reviewed and accepted by
-  counsel.
+Mac Unseen's original code uses [MPL-2.0](LICENSE). Original contributions are
+credited to Xuanyu Zhang. Adaptations retain their upstream credits and terms.
+The application communicates with the standalone GPL tools through JSON and
+subprocesses. The source archives in this package correspond to those tools.
 
 ## Components
+
+### vladkens/macmon
+
+- The AppleCLPC counter identifiers in `Sources/SystemMonitorBridge/Energy.m`
+  use the [macOS 27 mapping](https://github.com/vladkens/macmon/blob/main/src/clpc.rs).
+- The package includes the MIT notice in `Resources/Licenses/macmon-MIT.txt`.
 
 ### bruiselea/MAcordion (accordion addition, 2026-09-28)
 
@@ -43,8 +31,7 @@ open-source license. They are not all permissive licenses:
   condition. Preserve the MAcordion notice for its adapted material alongside
   the app's license; do not relabel the upstream license as MPL-2.0 or MIT.
 - The hinge-use caution in settings is product guidance, not a change to either
-  license. This addition does not resolve the existing GPL release conditions
-  for other bundled tools listed below.
+  license. The independent GPL tools are described below.
 
 ### olvvier/apple-silicon-accelerometer
 
@@ -75,37 +62,15 @@ open-source license. They are not all permissive licenses:
 - Version/revision: v0.16.5,
   `9b21ebd2d2a5e8e396e64e7142570c955638a600`
 - License: GPL-3.0-only
-- Use: separate command-line process for temperature, power and fan telemetry
-- Commercial use: allowed, including paid distribution
-- Proprietary relicensing: not allowed for iSMC or derivative code
-- Conditions: GPL notice, corresponding source, modification information,
-  installation information when applicable, and no additional restrictions
-  on recipients' GPL rights
-- Packaging modification: the official universal binary is reduced to arm64
-  and stripped; behavior is not changed
-- Current status: GPL text, main source revision and dependency notices are
-  bundled
-- Remaining release condition: package or host the complete runtime Go module
-  source used by the binary, with equivalent access from the release location
-
-Observed runtime modules include:
-
-- `github.com/fvbommel/sortorder` v1.1.0, MIT
-- `github.com/spf13/cobra` v1.10.2, Apache-2.0
-- `github.com/spf13/pflag` v1.0.10, BSD-3-Clause
-- `github.com/jedib0t/go-pretty/v6` v6.8.0, MIT
-- `github.com/mattn/go-runewidth` v0.0.24, MIT
-- `github.com/clipperhouse/uax29/v2` v2.7.0, MIT
-- `golang.org/x/text` v0.37.0, BSD-3-Clause
-
-### FanSpeedProbe
-
-- License: GPL-3.0-only
-- Use: separate command-line process compiled with iSMC AppleSMC transport
-- Commercial use: allowed
-- Proprietary relicensing: not allowed
-- Current status: complete frontend source, transport source, GPL text and
-  standalone build command are bundled together
+- Mac Unseen ships a modified subset in three standalone command-line programs.
+  The file named iSMC provides the temp, fans and power JSON queries. FanSpeedProbe
+  provides RPM and diagnostics. LivePowerProbe reads signed power and voltage.
+- Source/MacUnseenProbes.tar.xz contains the Objective-C adaptation, C probes, decoder,
+  upstream gosmc transport, model and sensor lists, generator, build script,
+  GPL text and credits. Extract it and run `sh build_probes.sh` in MacUnseenProbes.
+- The general-purpose Go executable, its modules and its embedded hardware
+  reports are no longer distributed in this build. Older packages containing
+  that executable still need the corresponding dependency source review.
 
 ### smartmontools smartctl
 
@@ -139,8 +104,8 @@ separate from open-source licensing:
 
 1. Distribute `Attributions.txt` and all files under `Resources/Licenses`.
 2. Keep the GPL source archives available with every binary release.
-3. Add the complete iSMC runtime dependency source archive to the same release
-   location before binary distribution.
+3. Rebuild all three probes from the included source archive. Provide the
+   matching Mac Unseen source and release notices with the published artifacts.
 4. Do not impose EULA terms that prohibit recipients from exercising GPL
    rights over iSMC, FanSpeedProbe or smartctl.
 5. Record the exact binary hashes, source revisions, compiler/build method and

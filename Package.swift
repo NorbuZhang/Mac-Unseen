@@ -1,4 +1,6 @@
 // swift-tools-version: 6.2
+// SPDX-FileCopyrightText: 2026 Xuanyu Zhang (Mac Unseen, https://github.com/NorbuZhang/Mac-Unseen)
+// SPDX-License-Identifier: MPL-2.0
 
 import PackageDescription
 
@@ -12,7 +14,8 @@ let package = Package(
         .executable(name: "fanctld", targets: ["FanService"])
     ],
     targets: [
-        .target(name: "SystemMonitorBridge", publicHeadersPath: "include"),
+        .target(name: "SystemMonitorBridge", publicHeadersPath: "include",
+                linkerSettings: [.linkedLibrary("IOReport"), .linkedFramework("IOKit")]),
         .target(name: "AccordionDSP", publicHeadersPath: "include"),
         .target(name: "FanServiceProtocol"),
         .executableTarget(
@@ -37,6 +40,10 @@ let package = Package(
                 .linkedFramework("IOKit"),
                 .linkedFramework("Metal")
             ]
+        ),
+        .testTarget(
+            name: "FanServiceTests",
+            dependencies: ["FanService", "FanServiceProtocol"]
         ),
         .testTarget(
             name: "MacUnseenTests",

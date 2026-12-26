@@ -1,55 +1,12 @@
+// SPDX-FileCopyrightText: 2026 Xuanyu Zhang (Mac Unseen, https://github.com/NorbuZhang/Mac-Unseen)
+// SPDX-License-Identifier: MPL-2.0
+
 import SwiftUI
 
 /// Oldest-to-newest samples occupy fixed slots, with the latest always at the right edge.
 enum HistoryAxis {
     static func x(index: Int, count: Int, capacity: Int, width: CGFloat) -> CGFloat {
         width * (CGFloat(capacity - count + index) + 0.5) / CGFloat(capacity)
-    }
-}
-
-struct Sparkline: View {
-    let values: [Double]
-    let tint: Color
-    let capacity: Int
-
-    var body: some View {
-        Canvas { context, size in
-            let samples = values.suffix(capacity)
-            let maximum = max(samples.max() ?? 0, 0.001)
-            var path = Path()
-            for (index, value) in samples.enumerated() {
-                let fraction = min(1, max(0, value / maximum))
-                let point = CGPoint(
-                    x: HistoryAxis.x(index: index, count: samples.count, capacity: capacity, width: size.width),
-                    y: 2 + (size.height - 4) * (1 - fraction)
-                )
-                if samples.count == 1 {
-                    context.fill(Path(ellipseIn: CGRect(x: point.x - 2, y: point.y - 2, width: 4, height: 4)), with: .color(tint))
-                } else if index == 0 {
-                    path.move(to: point)
-                } else {
-                    path.addLine(to: point)
-                }
-            }
-            context.stroke(path, with: .style(tint.gradient), style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
-        }
-        .background {
-            RoundedRectangle(cornerRadius: 10)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            tint.opacity(0.11),
-                            Color.primary.opacity(0.025),
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .overlay {
-                    RoundedRectangle(cornerRadius: 10)
-                        .stroke(tint.opacity(0.12), lineWidth: 1)
-                }
-        }
     }
 }
 
@@ -128,11 +85,13 @@ func optionalHours(_ value: UInt64?) -> String {
     return days > 0 ? "\(formattedInteger(days)) 天" : "\(value) 小时"
 }
 
+/// Match the decimal units used for NVMe lifetime counters in smartctl.
 func formatOptionalBytes(_ value: Double?) -> String {
-    guard let value else {
-        return "-"
-    }
-    return formatBytes(value)
+    guard let value, value.isFinite, value >= 0, value < Double(Int64.max) else { return "—" }
+    if value == 0 { return "0 B" }
+    return ByteCountFormatStyle(style: .decimal)
+        .locale(Locale(identifier: AppLocalization.language.rawValue))
+        .format(Int64(value))
 }
 
 func emptyFallback(

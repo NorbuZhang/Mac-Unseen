@@ -1,12 +1,16 @@
+// SPDX-FileCopyrightText: 2026 Xuanyu Zhang (Mac Unseen, https://github.com/NorbuZhang/Mac-Unseen)
+// SPDX-License-Identifier: MPL-2.0
+
 import XCTest
 @testable import MacUnseen
 
 final class OverviewTests: XCTestCase {
     func testCardOrderSurvivesRelaunchAndReflowsAcrossGroups() {
         let original = OverviewTile.allCases
-        XCTAssertEqual(OverviewTile.rows(original).map(\.count), [3,2,1])
-        XCTAssertEqual(OverviewTile.order("storage,sensors,memory,transfer,gpu,power,cpu"),
-                       [.storage, .memory, .transfer, .gpu, .power, .cpu])
+        XCTAssertEqual(OverviewTile.rows(original), [[.cpu, .gpu, .memory], [.transfer], [.storage], [.power]])
+        let legacy = OverviewTile.order("storage,sensors,memory,transfer,gpu,power,cpu")
+        XCTAssertEqual(legacy, [.storage, .memory, .transfer, .gpu, .power, .cpu])
+        XCTAssertEqual(OverviewTile.rows(legacy), [[.storage], [.memory, .gpu, .cpu], [.transfer], [.power]])
         let reordered = OverviewTile.moving(.power, to: .gpu, in: original)
         XCTAssertEqual(reordered[1], .power)
         let serialized = reordered.map(\.rawValue).joined(separator: ",")
@@ -15,11 +19,29 @@ final class OverviewTests: XCTestCase {
         for first in original {
             for last in original {
                 let order = OverviewTile.moving(first, to: last, in: original)
-                XCTAssertEqual(OverviewTile.rows(order).flatMap { $0 }, order)
                 XCTAssertEqual(Set(order), Set(original))
                 XCTAssertEqual(order.firstIndex(of: first), original.firstIndex(of: last))
+                let rows = OverviewTile.rows(order, previous: original)
+                XCTAssertEqual(rows.map(\.count).sorted(), [1, 1, 1, 3])
+                XCTAssertEqual(Set(rows.flatMap { $0 }), Set(original))
+                XCTAssertEqual(Set(rows.first(where: { $0.count == 3 }) ?? []), [.cpu, .gpu, .memory])
+                XCTAssertEqual(OverviewTile.rows(OverviewTile.order(rows.flatMap { $0 }.map(\.rawValue).joined(separator: ","))), rows)
             }
         }
+    }
+
+    func testOverviewColumnReorderAndCrossingTheRowBoundary() {
+        let original = OverviewTile.allCases
+        let swapped = OverviewTile.moving(.gpu, to: .cpu, in: original)
+        XCTAssertEqual(OverviewTile.rows(swapped, previous: original).first, [.gpu, .cpu, .memory])
+        let down = OverviewTile.moving(.memory, to: .transfer, in: swapped)
+        let moved = OverviewTile.rows(down, previous: swapped)
+        XCTAssertEqual(moved, [[.transfer], [.gpu, .cpu, .memory], [.storage], [.power]])
+        let previous = moved.flatMap { $0 }
+        let back = OverviewTile.moving(.transfer, to: .gpu, in: previous)
+        XCTAssertEqual(OverviewTile.rows(back, previous: previous).flatMap { $0 }, swapped)
+        let wholeRow = OverviewTile.moving(.cpu, to: .power, in: swapped)
+        XCTAssertEqual(OverviewTile.rows(wholeRow, previous: swapped), [[.transfer], [.storage], [.power], [.gpu, .cpu, .memory]])
     }
 
     @MainActor func testUniformSettingsKeepTogglesAndTrimAllBuffers() throws {
