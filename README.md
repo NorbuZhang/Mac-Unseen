@@ -3,16 +3,18 @@
 [简体中文](README.zh-CN.md) · [Download](https://github.com/NorbuZhang/Mac-Unseen/releases) 
 
 See what your Mac is doing—from CPU and memory usage to battery details, temperatures, and sensors macOS usually keeps out of sight. Built with SwiftUI for Apple Silicon Macs.
-<img width="2784" height="1744" alt="image" src="https://github.com/user-attachments/assets/3a8576d3-ebe8-4f8d-be78-18dd95f27344" />
+<img width="1283" height="875" alt="image" src="https://github.com/user-attachments/assets/399db89c-7fd7-44db-b399-9a263c87b349" />
+
 
 ## What you can see
 
-- **Performance:** Check memory pressure, disk I/O, and network throughput. Search and sort apps or processes by CPU and GPU usage, memory changes, disk transfer rates, and swap-ins.
-- **Battery and power:** macOS battery health, full-charge capacity, Qmax, cycle count, cell readings, charging power, and available MagSafe firmware details. Health and capacity ratios are shown separately.
-- **Hardware:** temperatures, fan speeds, storage health, Wi-Fi, ports, and connected devices. USB-C ports show their capabilities when idle. Connect a cable to see its rated speed or, if unavailable, the current link. Specifications sit alongside live readings. Software and system reports are searchable.
-- **Sensors:** motion, vibration, lid angle, ambient light, and trackpad contacts. There are a few extras to discover, including a lid-powered accordion.
+- **Chip power breakdown.** Open Live Power in the sidebar or press ⇧⌘P to compare CPU, GPU, ANE, DRAM, memory controller and chip power in watts. Each plot shows the peak over the selected range. Hover to compare the same instant. Expand Chip power in the menu bar overview to pin individual readings. Readings appear after two samples without enabling hidden sensors. Chip total excludes devices such as the display. Available counters depend on the chip and macOS version.
+- **Overview and menu bar.** Hover over a chart to compare CPU, GPU and memory at the same instant. Pin several readings to the menu bar in the order you want. Press ⌘K to find a page.
+- **Performance and processes.** Switch between Board and Focus. Check individual cores, memory pressure, swap activity, disk I/O and network traffic. Sort apps and processes by CPU usage, CPU time, thread count or network transfer rate. The Network tab reads local process summaries from macOS only while visible. Byte totals can fall when connections close.
+- **Power and hardware.** Check battery health, charge capacity, power, temperatures and fan speeds. Use Fan speed check to record brief changes in actual and target RPM. Explore Wi-Fi, USB-C ports and connected devices. Supported MacBooks show port locations on a diagram. Storage shows lifetime NVMe reads and writes separately from activity since boot.
+- **Sensors and flight.** Explore lid angle, ambient light and color temperature, motion and trackpad contacts. In Motion & Vibration, click the attitude indicator and press Space to fly. Steer with the arrow keys or drag. Press L to approach a runway or return to free flight. Keyboard and pointer controls work without motion sensor access.
 
-Check live readings in the menu bar or rearrange cards on each page. The toolbar gear lets you set sampling intervals and history limits for **19 charts**. By default, CPU, GPU, and memory usage are sampled every 5 seconds in the background. History stays in memory until you quit. Standard Design is the default. Switch to Accent Design from the toolbar palette.
+New chart samples appear on the right. Gaps in sampling stay visible. The dashboard keeps updating while part of the window is visible, even when another app has focus. When hidden, it records only the charts enabled for background sampling. Motion and trackpad sampling while inactive require separate opt-in. Set intervals and history limits in Settings. Chart history stays in memory until you quit.
 
 Some readings use undocumented Apple interfaces, so availability varies by model and macOS version.
 
@@ -20,68 +22,56 @@ Some readings use undocumented Apple interfaces, so availability varies by model
 <details>
 <summary>More screenshots </summary>
 
-<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/8b7923a3-66bd-47d6-9261-77bd0c9f99ad" />
+<img width="1283" height="875" alt="image" src="https://github.com/user-attachments/assets/a6d85635-5880-48a0-8817-b185f3c3e2d7" />
 
-<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/bbf40656-e2a6-484b-b5f9-8a29e110c613" />
+<img width="1283" height="875" alt="image" src="https://github.com/user-attachments/assets/a82b2eef-139c-4ddc-9db8-67b8d07bd2aa" />
+<img width="1283" height="875" alt="image" src="https://github.com/user-attachments/assets/84d9dd3e-eed6-4cd9-a40b-6d293b334c5b" />
 
-<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/6d325ef1-b473-4f6c-b6e3-2c3a7ba6ca9b" />
-<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/e3cb0d3d-c2f2-4ef5-a59c-a54cabe87b70" />
-<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/9c110b3f-f788-44b4-8125-9535eb42b858" />
-<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/b1cba723-51e4-4b51-bce2-9ae0b863c348" />
-
+<img width="1283" height="875" alt="image" src="https://github.com/user-attachments/assets/65e3f46b-f932-4233-b339-2d6639ce80a7" />
+<img width="1283" height="875" alt="image" src="https://github.com/user-attachments/assets/6919a907-fcdc-468a-923e-e402ab414e23" />
+<img width="1283" height="875" alt="image" src="https://github.com/user-attachments/assets/2de28a54-9f80-4c68-9c5d-8bad7fe15db0" />
+<img width="1283" height="875" alt="image" src="https://github.com/user-attachments/assets/729cc1bd-13a1-42af-ab88-cba6157b3663" />
+<img width="1283" height="875" alt="image" src="https://github.com/user-attachments/assets/0225c727-c16d-4114-ac1f-c489d673e991" />
 
 </details>
 
-## Download and run
+Install or upgrade
 
-Requires **Apple Silicon and macOS 15 or later**. Download a ZIP from [Releases](https://github.com/NorbuZhang/Mac-Unseen/releases), unzip it, and move the app to Applications.
+**Mac Unseen** requires **Apple Silicon and macOS 15 or later**.
+
+1. Download `Mac.Unseen.zip` from [Releases](https://github.com/NorbuZhang/Mac-Unseen/releases). The app uses the matching `.sig` file for in-app updates. For a manual installation, the ZIP is all you need.
 
 | Build | Which to choose |
 | --- | --- |
 | Standard | Smaller download. Uses an installed Python 3 for advanced sensors. |
 | Python Runtime | Includes Python. Choose this if you do not have Python or are unsure. |
 
-Basic monitoring does not need Python. These builds are not notarized; if macOS blocks the first launch, go to **System Settings → Privacy & Security → Open Anyway**.
-
-Most readings need no administrator access. Choose **Enable Hidden Sensors** when you want advanced sensor, fan, power, or full NVMe SMART readings, then approve the macOS prompt. Wi-Fi network names may also need Location permission.
-
-## Running the App
-
-If you download a built app, unzip it and move `Mac Unseen.app` to `Applications` if you want to keep it installed or run it directly.
-
-Because community builds may not be notarized, macOS can block the first launch. If that happens:
+2. Quit any older copy, unzip the download and move `Mac Unseen.app` to Applications. If you’re upgrading from 0.2.2 or earlier, replace the old copy manually this time. You’ll need to set your preferences again.
+3. Open Mac Unseen. This build is not notarized by Apple. If macOS blocks it and you trust the download, go to **System Settings → Privacy & Security**, find the message for Mac Unseen, click **Open Anyway** and confirm.
 
 <img width="265" height="290" alt="image" src="https://github.com/user-attachments/assets/42c05292-a2bb-4aca-b941-195d020b4308" />
 
-1. Open `System Settings`.
-2. Go to `Privacy & Security`.
-3. Scroll to the security message for Mac Unseen.
-4. Choose `Open Anyway`, then confirm the next launch prompt.
 <img width="1442" height="940" alt="image" src="https://github.com/user-attachments/assets/7648f782-7a78-4478-b6da-64da43eda9cc" />
 
-You can also try right-clicking the app and choosing `Open`, but newer macOS versions may still ask you to approve it in `Privacy & Security`.
+## Permissions and privacy
 
-Most basic pages work without administrator access. Hidden sensors, fan telemetry, SMC power data, and full internal NVMe SMART data need an administrator prompt because macOS does not expose those readings through ordinary public APIs. In the app, choose `Enable Hidden Sensors` and approve the macOS prompt when it appears.
+Basic monitoring works without Python or administrator access. Some readings depend on your Mac model and macOS version.
 
-Wi-Fi SSID display may also require Location permission. macOS treats the current Wi-Fi network name as location-sensitive data. Mac Unseen only shows it locally.
+- **Hidden sensors** use an installed Python 3. Choose **Enable Hidden Sensors** in Overview and approve the macOS prompt. The collector does not install a persistent service.
+- **Storage** tries to read internal SSD counters without administrator access first. If the device restricts access, you can try the authorization option. A dash means the reading is unavailable.
+- **Fan control** requires separate approval to install a local service. Applied settings stay in effect after you quit. Updating the app does not replace an installed fan service. Check the Fans page for a service update.
+- **Wi-Fi** may require Location permission to display the network name. Hardware readings stay on your Mac. Update checks contact GitHub without sending sensor data.
 
-## Privacy
+## Build and contribute
 
-Hardware readings stay on your Mac. The app does not upload telemetry or change fan speeds, power limits, or brightness. The advanced collector runs after authorization and does not install a persistent service.
-
-## Build from source
-
-Use Xcode with Swift 6.2 or newer:
+Use Xcode with Swift 6.2 or newer. See [BUILDING.md](BUILDING.md) for the required build inputs and packaging instructions.
 
 ```sh
 swift build -c release
 swift test
+scripts/build_app.sh
 ```
 
-To package an app, first extract the release's `Mac-Unseen-0.2.0-build-inputs.tar.xz` at the repository root, then run `scripts/build_app.sh`. See [BUILDING.md](BUILDING.md) for dependencies and the Python Runtime build.
+[Report an issue](https://github.com/NorbuZhang/Mac-Unseen/issues) or use **Buy me a coffee** in the app to support development.
 
-## Feedback and credits
-
-Found a bug or have an idea? [Open an issue](https://github.com/NorbuZhang/Mac-Unseen/issues). If you would like to support development, **Buy me a coffee** in the app offers WeChat, Alipay, and PayPal.
-
-Mac Unseen's original code is licensed under [MPL-2.0](LICENSE). Third-party components retain their own licenses; see [attributions](Resources/Attributions.txt) and [source-distribution notes](OPEN_SOURCE_COMPLIANCE.md).
+Copyright © 2026 [Xuanyu Zhang](https://github.com/NorbuZhang/Mac-Unseen). Original code is licensed under [MPL-2.0](LICENSE). Third-party components retain their own licenses. See [credits](Resources/Attributions.txt) and [source distribution](OPEN_SOURCE_COMPLIANCE.md).
