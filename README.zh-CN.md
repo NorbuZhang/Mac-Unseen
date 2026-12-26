@@ -16,15 +16,15 @@
 曲线从右向左滚动，没有采样的时段保留空白。切到其他应用时，只要窗口还有一部分可见，当前页面就会继续刷新。窗口隐藏后，只记录已开启后台采样的曲线。运动和触控板在失焦后采样需要单独开启。在「设置」里可以调整采样间隔和保留时长，退出应用后曲线历史会清空。
 <details>
 <summary>更多截图</summary>
-
+<img width="1283" height="875" alt="image" src="https://github.com/user-attachments/assets/e9b717c8-6a40-4e54-b02c-97153c0a1e07" />
+<img width="1283" height="875" alt="image" src="https://github.com/user-attachments/assets/128aafb4-57c9-4975-bbda-c639597549e6" />
 <img width="1283" height="875" alt="image" src="https://github.com/user-attachments/assets/9b748901-c356-4240-babe-d73564f6b676" />
-
-<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/5f2f093b-2eda-4b79-9f27-fcf9512f880c" />
-<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/26852b77-a5c2-468b-b6e8-7dc582c6b72c" />
-<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/7270db54-abf7-492b-87ab-da4538285262" />
-<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/a6a7c94e-5295-4e2e-a5d2-0a57dd82ab4f" />
-<img width="1392" height="872" alt="image" src="https://github.com/user-attachments/assets/b6a25026-820a-4ab1-b801-2bb02275ad4d" />
-
+<img width="1283" height="875" alt="image" src="https://github.com/user-attachments/assets/0c27fdb5-3c2a-4c60-a1c3-6029462da929" />
+<img width="1283" height="875" alt="image" src="https://github.com/user-attachments/assets/ee70b1a0-18b4-4723-87a4-7fba961e1d78" />
+<img width="1283" height="875" alt="image" src="https://github.com/user-attachments/assets/ae4eae8b-5068-40eb-a802-4a4cc485d4c7" />
+<img width="1283" height="875" alt="image" src="https://github.com/user-attachments/assets/b98c73ab-01b9-4a83-82c3-ac16ed2696fe" />
+<img width="1283" height="875" alt="image" src="https://github.com/user-attachments/assets/8492e0b8-8915-44b6-915a-1d506f60e10d" />
+<img width="1283" height="875" alt="image" src="https://github.com/user-attachments/assets/30107444-c23d-4937-bbc6-e838ecf4cf84" />
 
 </details>
 
